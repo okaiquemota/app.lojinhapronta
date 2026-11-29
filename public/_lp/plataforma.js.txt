@@ -504,3 +504,19 @@ document.addEventListener('input', (e) => {
     input.setSelectionRange(fim, fim)
   } catch {}
 })
+
+// Botão de ajuda (layout.tsx, BotaoAjuda): é um <details> e abre sem JS.
+// Aqui só fecha ao clicar fora e no Esc, devolvendo o foco ao botão.
+{
+  const ajuda = document.querySelector('[data-ajuda]')
+  if (ajuda) {
+    document.addEventListener('click', (e) => {
+      if (ajuda.open && !ajuda.contains(e.target)) ajuda.open = false
+    })
+    document.addEventListener('keydown', (e) => {
+      if (e.key !== 'Escape' || !ajuda.open) return
+      ajuda.open = false
+      ajuda.querySelector('summary').focus()
+    })
+  }
+}

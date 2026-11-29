@@ -7,6 +7,7 @@ import { diasAte, plural } from '../lib/formato'
 import { ehAdmin } from '../lib/sessao'
 import { urlEstatico } from '../estaticos'
 import { CaixaAviso, Icone, type Aviso } from './ui'
+import { EMPRESA } from './legal'
 
 const FONTES = 'https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap'
 
@@ -63,6 +64,94 @@ const MENU: { href: string; texto: string; icone: string; chave: string }[] = [
   { href: '/painel/pagamentos', texto: 'Recebimento', icone: 'pagamentos', chave: 'pagamentos' },
   { href: '/painel/plano', texto: 'Plano', icone: 'plano', chave: 'plano' },
 ]
+
+/** Dúvidas que mais aparecem no suporte. Resposta curta; link quando ajuda. */
+const PERGUNTAS: { pergunta: string; resposta: Child }[] = [
+  {
+    pergunta: 'Como a cliente recebe o arquivo?',
+    resposta: 'Assim que o pagamento é confirmado, o link para baixar aparece na tela do pedido e chega no e-mail dela. Você não precisa fazer nada.',
+  },
+  {
+    pergunta: 'Quando o dinheiro cai na minha conta?',
+    resposta: (
+      <>
+        A venda cai direto no seu Mercado Pago. O prazo para o dinheiro ficar disponível é o do próprio Mercado Pago e aparece na sua conta de lá. Veja a
+        conexão em <a href="/painel/pagamentos">Recebimento</a>.
+      </>
+    ),
+  },
+  {
+    pergunta: 'A Lojinha Pronta cobra taxa por venda?',
+    resposta: 'Não. Você paga só a mensalidade do plano e a tarifa do Mercado Pago, que fica com ele.',
+  },
+  {
+    pergunta: 'Como divulgo a minha loja?',
+    resposta: (
+      <>
+        Copie o link da loja na tela <a href="/painel">Início</a> e ponha na bio do Instagram, no status e nos grupos de WhatsApp.
+      </>
+    ),
+  },
+  {
+    pergunta: 'Posso usar um domínio meu?',
+    resposta: (
+      <>
+        Pode, no plano Profissional. Em <a href="/painel/dominio">Usar domínio próprio</a> você vê o passo a passo.
+      </>
+    ),
+  },
+  {
+    pergunta: 'Como troco o cartão ou cancelo o plano?',
+    resposta: (
+      <>
+        Na tela <a href="/painel/plano">Plano</a>. Se cancelar, a loja fica no ar até o fim do mês já pago.
+      </>
+    ),
+  },
+]
+
+/**
+ * Botão redondo de ajuda no canto inferior direito do painel: WhatsApp do
+ * suporte e as dúvidas mais comuns. É um <details>, então abre e fecha sem JS;
+ * o plataforma.js só fecha ao clicar fora e no Esc.
+ */
+function BotaoAjuda({ env, loja }: { env: Env; loja: Loja }) {
+  const texto = `Oi! Tenho uma dúvida sobre a minha loja ${loja.nome} (${enderecoVisivel(env, loja)}).`
+  const zap = `${EMPRESA.whatsappLink}?text=${encodeURIComponent(texto)}`
+  return (
+    <details class="ajuda" data-ajuda>
+      <summary class="ajuda__botao" title="Ajuda">
+        <Icone nome="ajuda" />
+        <Icone nome="fechar" />
+        <span class="sr-only">Ajuda</span>
+      </summary>
+      <div class="ajuda__painel">
+        <div class="ajuda__topo">
+          <h2>Precisa de ajuda?</h2>
+          <p>Fale com a gente no WhatsApp ou veja as dúvidas mais comuns.</p>
+        </div>
+        <a class="botao botao--whats botao--largo" href={zap} target="_blank" rel="noopener">
+          <Icone nome="conversa" />
+          Falar no WhatsApp
+          <span class="sr-only">(abre em outra aba)</span>
+        </a>
+        <p class="ajuda__numero">{EMPRESA.whatsapp}</p>
+        <div class="ajuda__perguntas">
+          <p class="rotulo-pequeno">Dúvidas frequentes</p>
+          {PERGUNTAS.map((q) => (
+            <details name="ajuda-pergunta">
+              <summary>
+                {q.pergunta}
+                <Icone nome="seguir" />
+              </summary>
+              <p>{q.resposta}</p>
+            </details>
+          ))}
+        </div>
+      </div>
+    </details>
+  )
+}
 
 /** Faixa no topo do painel com o estado do teste / assinatura. */
 function FaixaPlano({ loja }: { loja: Loja }) {
@@ -194,6 +283,7 @@ export function Painel(
           {p.children}
         </main>
       </div>
+      <BotaoAjuda env={p.env} loja={p.loja} />
     </Documento>
   )
 }
