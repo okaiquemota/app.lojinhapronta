@@ -101,7 +101,10 @@
 
 /* base comum ---------------------------------------------------------------- */
 *, *::before, *::after { box-sizing: border-box; }
-html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+/* Reserva sempre o espaço da barra de rolagem vertical. Sem isso, a página
+   que rola ganha a barra e a que não rola perde, e o conteúdo centralizado
+   pula para o lado ao trocar de página. Vale para painel, vitrine e site. */
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; scrollbar-gutter: stable; }
 body { margin: 0; -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; }
 img, svg, video { display: block; max-width: 100%; }
 button, input, select, textarea { font: inherit; color: inherit; }
