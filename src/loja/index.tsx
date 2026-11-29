@@ -20,6 +20,7 @@ import { enviarEmail, escaparHtml, moldeEmail } from '../lib/email'
 import { registrarTentativa, tentativasRecentes } from '../lib/sessao'
 import { urlDaLoja } from '../lib/dominio'
 import { cabecalhosVitrine } from '../lib/cabecalhos'
+import { destinoAntigo } from '../lib/redirecionamentos'
 
 type C = Context<{ Bindings: Env; Variables: VarsLoja }>
 const app = new Hono<{ Bindings: Env; Variables: VarsLoja }>()
@@ -1027,6 +1028,18 @@ function limiteAtingido(c: C) {
   return telaMensagem(c, 'Limite de downloads atingido', 'Este arquivo já foi baixado o número de vezes permitido. Fale com a loja informando o número do pedido.', 403)
 }
 
-app.notFound((c) => naoEncontrado(c as C))
+app.notFound(async (c) => {
+  // Endereço do site antigo da loja (ex.: /produtos/?produto=...): leva para o novo.
+  const loja = c.get('loja')
+  if (loja && (c.req.method === 'GET' || c.req.method === 'HEAD')) {
+    try {
+      const para = await destinoAntigo(c.env, loja.id, new URL(c.req.url))
+      if (para) return c.redirect(`${c.get('base')}${para}`, 301)
+    } catch (e) {
+      console.error('[redirecionamento]', (e as Error).message)
+    }
+  }
+  return naoEncontrado(c as C)
+})
 
 export default app
