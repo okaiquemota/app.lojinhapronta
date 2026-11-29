@@ -5,7 +5,7 @@ import type { Aviso } from '../ui'
 import type { ArquivoExtra, Categoria, Produto } from '../../tipos'
 import { agora, campo, centavosDeTexto, centavosParaCampo, lista, plural, reais, slugificar, tamanhoArquivo } from '../../lib/formato'
 import { gerarId } from '../../lib/seguranca'
-import { apagar, arquivoDaLoja, arquivoEnviado, enviarArquivoDireto, guardarArquivo, guardarImagem } from '../../lib/arquivos'
+import { apagar, arquivoDaLoja, copiarDaLoja, arquivoEnviado, enviarArquivoDireto, guardarArquivo, guardarImagem } from '../../lib/arquivos'
 import type { Limite } from '../../lib/arquivos'
 import { contarProdutosAtivos, limiteDeArquivo, limiteDeProdutos, urlImagem } from '../../lib/lojas'
 import { conferirTamanho, mbTexto } from '../../lib/limites'
@@ -104,11 +104,19 @@ function Lista({ c, produtos, categorias, q }: { c: Ctx; produtos: Produto[]; ca
 // ── formulário ─────────────────────────────────────────────────────────────
 
 function verNaLoja(c: Ctx, p: Produto) {
-  if (!p.ativo || p.arquivado) return undefined
   return (
-    <Botao href={`${urlDaLoja(c.env, c.get('loja'))}/produto/${p.slug}`} alvo="_blank" tipo="secundario" icone="externo">
-      Ver na loja
-    </Botao>
+    <div class="grupo-botoes">
+      <form method="post" action={`/painel/produtos/${p.id}/duplicar`} data-enviando="Duplicando…">
+        <Botao tipo="fantasma" icone="copiar">
+          Duplicar
+        </Botao>
+      </form>
+      {p.ativo && !p.arquivado ? (
+        <Botao href={`${urlDaLoja(c.env, c.get('loja'))}/produto/${p.slug}`} alvo="_blank" tipo="secundario" icone="externo">
+          Ver na loja
+        </Botao>
+      ) : null}
+    </div>
   )
 }
 
@@ -719,6 +727,59 @@ export function rotasProdutos(app: AppPainel) {
       avisar(c, `“${a.arquivo_nome}” saiu do kit.`)
     }
     return c.redirect(`/painel/produtos/${p.id}#kit`)
+  })
+
+  // Duplicar: mesmo texto, preço, fotos e arquivos (copiados), escondido até a lojista revisar.
+  app.post('/produtos/:id/duplicar', async (c) => {
+    const p = await produtoDa(c, c.req.param('id'))
+    if (!p) return c.notFound()
+    const loja = c.get('loja')
+    const id = gerarId()
+    const nome = `${p.nome} (cópia)`.slice(0, 120)
+    const imagens: string[] = []
+    for (const k of lista(p.imagens)) {
+      const nova = await copiarDaLoja(c.env, loja.id, k)
+      if (nova) imagens.push(nova)
+    }
+    const arquivo = p.arquivo_key ? await copiarDaLoja(c.env, loja.id, p.arquivo_key) : null
+    const extras = await extrasDo(c, p.id)
+    const copias: { a: ArquivoExtra; key: string }[] = []
+    for (const a of extras) {
+      const key = await copiarDaLoja(c.env, loja.id, a.arquivo_key)
+      if (key) copias.push({ a, key })
+    }
+    const t = agora()
+    await c.env.DB.batch([
+      c.env.DB.prepare(
+        `INSERT INTO produtos (id, loja_id, categoria_id, nome, slug, resumo, descricao, preco_centavos, preco_de_centavos, imagens,
+           arquivo_key, arquivo_nome, arquivo_tamanho, limite_downloads, ativo, destaque, criado_em, atualizado_em)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 0, ?, ?)`,
+      ).bind(
+        id,
+        loja.id,
+        p.categoria_id,
+        nome,
+        await slugLivre(c, nome),
+        p.resumo,
+        p.descricao,
+        p.preco_centavos,
+        p.preco_de_centavos,
+        JSON.stringify(imagens),
+        arquivo,
+        arquivo ? p.arquivo_nome : null,
+        arquivo ? p.arquivo_tamanho : null,
+        p.limite_downloads,
+        t,
+        t,
+      ),
+      ...copias.map(({ a, key }) =>
+        c.env.DB.prepare(
+          'INSERT INTO produto_arquivos (id, produto_id, loja_id, arquivo_key, arquivo_nome, arquivo_tamanho, ordem, criado_em) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+        ).bind(gerarId(), id, loja.id, key, a.arquivo_nome, a.arquivo_tamanho, a.ordem, t),
+      ),
+    ])
+    avisar(c, 'Cópia criada e escondida da loja. Mude o que precisar e coloque à venda.')
+    return c.redirect(`/painel/produtos/${id}`)
   })
 
   app.post('/produtos/:id/excluir', async (c) => {

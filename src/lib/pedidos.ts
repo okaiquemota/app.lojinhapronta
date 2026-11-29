@@ -196,6 +196,75 @@ export async function criarPedido(
 }
 
 /**
+ * Venda manual: a lojista vendeu fora da loja (Pix direto, WhatsApp) e quer
+ * entregar os arquivos pelo sistema. O pedido nasce pago, sem Mercado Pago, e
+ * a compradora recebe o e-mail com o link (se a lojista quiser).
+ */
+export async function criarVendaManual(
+  env: Env,
+  loja: Loja,
+  produtoIds: string[],
+  cliente: { nome: string; email: string },
+  o: { totalCentavos: number | null; enviarEmail: boolean },
+): Promise<Pedido> {
+  const ids = [...new Set(produtoIds)].slice(0, 50)
+  if (!ids.length) throw new ErroVenda('Escolha pelo menos um produto.')
+  const r = await env.DB.prepare(
+    `SELECT * FROM produtos WHERE loja_id = ? AND arquivado = 0 AND arquivo_key IS NOT NULL AND id IN (${ids.map(() => '?').join(',')})`,
+  )
+    .bind(loja.id, ...ids)
+    .all<Produto>()
+  if (!r.results.length) throw new ErroVenda('Esses produtos não têm arquivo para entregar.')
+  const subtotal = r.results.reduce((s, p) => s + p.preco_centavos, 0)
+  const total = o.totalCentavos == null ? subtotal : Math.max(0, o.totalCentavos)
+  const desconto = Math.max(0, subtotal - total)
+  const seq = await env.DB.prepare('UPDATE lojas SET ultimo_pedido = ultimo_pedido + 1 WHERE id = ? RETURNING ultimo_pedido').bind(loja.id).first<{ ultimo_pedido: number }>()
+  const t = agora()
+  const pedido: Pedido = {
+    id: gerarId(),
+    loja_id: loja.id,
+    numero: seq!.ultimo_pedido,
+    token: gerarToken(24),
+    cliente_nome: cliente.nome,
+    cliente_email: cliente.email.toLowerCase(),
+    total_centavos: total,
+    taxa_centavos: 0,
+    status: 'pago',
+    metodo: 'manual',
+    mp_preferencia_id: null,
+    mp_pagamento_id: null,
+    mp_status: null,
+    criado_em: t,
+    pago_em: t,
+    verificado_em: null,
+    email_enviado_em: null,
+    subtotal_centavos: subtotal,
+    desconto_centavos: desconto,
+    descontos: JSON.stringify(desconto ? [{ rotulo: 'Desconto na venda manual', centavos: desconto }] : []),
+    cupom_id: null,
+    cupom_codigo: null,
+    so_pix: 0,
+    lembrete_enviado_em: null,
+    avaliacao_pedida_em: null,
+  }
+  await env.DB.batch([
+    env.DB.prepare(
+      `INSERT INTO pedidos (id, loja_id, numero, token, cliente_nome, cliente_email, total_centavos, taxa_centavos, status, metodo, criado_em, pago_em,
+         subtotal_centavos, desconto_centavos, descontos)
+       VALUES (?, ?, ?, ?, ?, ?, ?, 0, 'pago', 'manual', ?, ?, ?, ?, ?)`,
+    ).bind(pedido.id, loja.id, pedido.numero, pedido.token, pedido.cliente_nome, pedido.cliente_email, total, t, t, subtotal, desconto, pedido.descontos),
+    ...r.results.map((p) =>
+      env.DB.prepare(
+        `INSERT INTO pedido_itens (id, pedido_id, produto_id, nome, preco_centavos, arquivo_key, arquivo_nome, limite_downloads)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+      ).bind(gerarId(), pedido.id, p.id, p.nome, p.preco_centavos, p.arquivo_key, p.arquivo_nome, p.limite_downloads),
+    ),
+  ])
+  if (o.enviarEmail) await enviarEmailsDoPedido(env, pedido.id, true)
+  return pedido
+}
+
+/**
  * Pergunta ao Mercado Pago como está o pedido e aplica a resposta. Chamado pelo
  * aviso (webhook), pela volta do checkout, pela página do pedido enquanto ela
  * espera, e pelo cron — quem chegar primeiro libera o arquivo.

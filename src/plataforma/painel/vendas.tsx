@@ -1,10 +1,10 @@
 import type { AppPainel, Ctx } from './comum'
 import { tela } from './comum'
-import { Abas, Botao, Busca, Cartao, Icone, Vazio, avisar } from '../ui'
+import { Abas, Botao, Busca, Campo, Cartao, Icone, Marcador, Nota, Vazio, avisar } from '../ui'
 import { EtiquetaStatus, TabelaPedidos } from './inicio'
-import type { Pedido } from '../../tipos'
-import { dataHoraBR, reais } from '../../lib/formato'
-import { descontosDoPedido, enviarEmailsDoPedido, itensDoPedido, sincronizarPedido } from '../../lib/pedidos'
+import type { Pedido, Produto } from '../../tipos'
+import { campo, centavosDeTexto, dataHoraBR, emailValido, reais } from '../../lib/formato'
+import { ErroVenda, criarVendaManual, descontosDoPedido, enviarEmailsDoPedido, itensDoPedido, sincronizarPedido } from '../../lib/pedidos'
 import { urlDaLoja } from '../../lib/dominio'
 
 const METODO: Record<string, string> = { pix: 'Pix', cartao: 'Cartão', boleto: 'Boleto', gratis: 'Grátis', manual: 'Venda manual' }
@@ -26,7 +26,86 @@ async function pedidoDa(c: Ctx, id: string): Promise<Pedido | null> {
   return c.env.DB.prepare('SELECT * FROM pedidos WHERE id = ? AND loja_id = ?').bind(id, c.get('loja').id).first<Pedido>()
 }
 
+function FormVendaManual({ produtos, v, erro }: { produtos: Produto[]; v: { nome?: string; email?: string; total?: string; ids?: string[]; email_ok?: boolean }; erro?: string }) {
+  return (
+    <form method="post" action="/painel/pedidos/novo" class="form" data-enviando="Registrando…">
+      <Cartao titulo="Quem comprou">
+        {erro && <Nota tipo="erro">{erro}</Nota>}
+        <div class="linha-campos">
+          <Campo rotulo="Nome" nome="nome" valor={v.nome} obrigatorio max={80} autocomplete="off" />
+          <Campo rotulo="E-mail" nome="email" valor={v.email} tipo="email" obrigatorio max={200} autocomplete="off" ajuda="É para onde vai o link dos arquivos." />
+        </div>
+      </Cartao>
+      <Cartao titulo="O que ela comprou" descricao="Só aparecem produtos com arquivo. Produto escondido também pode ser entregue.">
+        {produtos.length ? (
+          <div class="lista-marcadores">
+            {produtos.map((p) => (
+              <Marcador nome="produto" valor={p.id} marcado={v.ids?.includes(p.id)} rotulo={p.nome} ajuda={`${p.preco_centavos ? reais(p.preco_centavos) : 'Grátis'}${p.ativo ? '' : ' · escondido da loja'}`} />
+            ))}
+          </div>
+        ) : (
+          <Vazio titulo="Nenhum produto com arquivo" icone="produtos">
+            <Botao href="/painel/produtos/novo" tipo="secundario">
+              Cadastrar produto
+            </Botao>
+          </Vazio>
+        )}
+      </Cartao>
+      <Cartao titulo="Pagamento">
+        <Campo
+          rotulo="Valor recebido (opcional)"
+          nome="total"
+          valor={v.total}
+          prefixo="R$"
+          moeda
+          placeholder="0,00"
+          ajuda="Vazio = a soma dos preços. Escreva o que ela pagou de fato (por exemplo, com desconto) para os relatórios baterem."
+        />
+        <Marcador nome="email_ok" marcado={v.email_ok ?? true} rotulo="Mandar o e-mail com os arquivos agora" ajuda="Desmarcado, você copia o link no pedido e manda pelo WhatsApp." />
+        <p class="campo__ajuda">O pedido entra como pago, sem passar pelo Mercado Pago, e aparece em Vendas e nos relatórios como “Venda manual”.</p>
+      </Cartao>
+      <div>
+        <Botao>Registrar venda e liberar arquivos</Botao>
+      </div>
+    </form>
+  )
+}
+
+async function produtosParaVenda(c: Ctx): Promise<Produto[]> {
+  const r = await c.env.DB.prepare('SELECT * FROM produtos WHERE loja_id = ? AND arquivado = 0 AND arquivo_key IS NOT NULL ORDER BY nome LIMIT 500')
+    .bind(c.get('loja').id)
+    .all<Produto>()
+  return r.results
+}
+
 export function rotasVendas(app: AppPainel) {
+  app.get('/pedidos/novo', async (c) =>
+    tela(c, { ativo: 'pedidos', titulo: 'Venda manual', voltar: { href: '/painel/pedidos', texto: 'Vendas' } }, <FormVendaManual produtos={await produtosParaVenda(c)} v={{}} />),
+  )
+
+  app.post('/pedidos/novo', async (c) => {
+    const f = await c.req.parseBody({ all: true })
+    const um = (k: string) => (Array.isArray(f[k]) ? (f[k] as unknown[])[0] : f[k])
+    const ids = (Array.isArray(f.produto) ? f.produto : [f.produto]).filter((x): x is string => typeof x === 'string')
+    const v = { nome: campo(um('nome'), 80), email: campo(um('email'), 200).toLowerCase(), total: campo(um('total'), 20), ids, email_ok: !!um('email_ok') }
+    const refazer = async (erro: string) =>
+      tela(
+        c,
+        { ativo: 'pedidos', titulo: 'Venda manual', voltar: { href: '/painel/pedidos', texto: 'Vendas' }, status: 422 },
+        <FormVendaManual produtos={await produtosParaVenda(c)} v={v} erro={erro} />,
+      )
+    if (v.nome.length < 2) return refazer('Escreva o nome de quem comprou.')
+    if (!emailValido(v.email)) return refazer('Esse e-mail parece errado.')
+    try {
+      const p = await criarVendaManual(c.env, c.get('loja'), ids, { nome: v.nome, email: v.email }, { totalCentavos: v.total ? centavosDeTexto(v.total) : null, enviarEmail: v.email_ok })
+      avisar(c, v.email_ok ? `Venda registrada. O link dos arquivos foi para ${p.cliente_email}.` : 'Venda registrada. Copie o link dos arquivos e mande para a cliente.')
+      return c.redirect(`/painel/pedidos/${p.id}`)
+    } catch (e) {
+      if (e instanceof ErroVenda) return refazer(e.message)
+      throw e
+    }
+  })
+
   app.get('/pedidos', async (c) => {
     const loja = c.get('loja')
     const filtro = c.req.query('ver') === 'pagos' ? 'pago' : c.req.query('ver') === 'pendentes' ? 'pendente' : null
@@ -58,11 +137,18 @@ export function rotasVendas(app: AppPainel) {
       {
         ativo: 'pedidos',
         titulo: 'Vendas',
-        acoes: r.results.length ? (
-          <Botao href="/painel/pedidos.csv" tipo="secundario" icone="baixar">
-            Baixar planilha
-          </Botao>
-        ) : undefined,
+        acoes: (
+          <div class="grupo-botoes">
+            {r.results.length > 0 && (
+              <Botao href="/painel/pedidos.csv" tipo="fantasma" icone="baixar">
+                Baixar planilha
+              </Botao>
+            )}
+            <Botao href="/painel/pedidos/novo" tipo="secundario" icone="mais">
+              Venda manual
+            </Botao>
+          </div>
+        ),
       },
       <Cartao>
         <div class="barra-filtros">

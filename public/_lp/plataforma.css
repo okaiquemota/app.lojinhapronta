@@ -600,3 +600,4 @@ hr { border: 0; border-top: 1px solid var(--borda); margin: 0; }
 .barras__valor small { color: var(--texto-3); }
 @media (max-width: 639px) { .barras li { grid-template-columns: 3rem 1fr; } .barras__valor { grid-column: 2; text-align: left; } }
 .grade-relatorio { display: grid; gap: var(--e-6); grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr)); }
+.lista-marcadores { display: grid; gap: var(--e-3); }
