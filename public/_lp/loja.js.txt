@@ -114,3 +114,54 @@ addEventListener('pageshow', (e) => {
   document.addEventListener('click', (e) => menus.forEach((d) => d.open && !d.contains(e.target) && (d.open = false)))
   document.addEventListener('keydown', (e) => e.key === 'Escape' && menus.forEach((d) => (d.open = false)))
 })()
+
+// Meta Pixel (Instagram e Facebook), quando a lojista liga. É o código padrão da
+// Meta, sem script dentro da página.
+;(() => {
+  const id = document.body.dataset.pixel
+  if (!id || window.fbq) return
+  const n = (window.fbq = function () {
+    n.callMethod ? n.callMethod.apply(n, arguments) : n.queue.push(arguments)
+  })
+  if (!window._fbq) window._fbq = n
+  n.push = n
+  n.loaded = true
+  n.version = '2.0'
+  n.queue = []
+  const s = document.createElement('script')
+  s.async = true
+  s.src = 'https://connect.facebook.net/en_US/fbevents.js'
+  document.head.appendChild(s)
+  window.fbq('init', id)
+  window.fbq('track', 'PageView')
+})()
+
+// Eventos da página (produto visto, carrinho aberto, compra paga) para os dois.
+;(() => {
+  let eventos = []
+  try {
+    eventos = JSON.parse(document.body.dataset.eventos || '[]')
+  } catch {}
+  for (const e of eventos) {
+    if (e.unico) {
+      // A página do pedido abre várias vezes: a compra conta uma só.
+      const chave = `lp_evento_${e.unico}`
+      try {
+        if (localStorage.getItem(chave)) continue
+        localStorage.setItem(chave, '1')
+      } catch {}
+    }
+    const valor = Math.round(e.valor) / 100
+    if (window.gtag && e.ga) {
+      window.gtag('event', e.ga, {
+        currency: 'BRL',
+        value: valor,
+        transaction_id: e.unico || undefined,
+        items: (e.itens || []).map((i) => ({ item_id: i.id, item_name: i.nome, price: Math.round(i.preco) / 100, quantity: 1 })),
+      })
+    }
+    if (window.fbq && e.meta) {
+      window.fbq('track', e.meta, { currency: 'BRL', value: valor, content_ids: e.ids, content_type: 'product', num_items: e.ids.length }, e.unico ? { eventID: e.unico } : undefined)
+    }
+  }
+})()

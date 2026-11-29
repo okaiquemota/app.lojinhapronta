@@ -5,7 +5,7 @@
  *   plataforma  painel, cadastro, apresentação — só o próprio Worker, o
  *               anti-robô do Cloudflare e as fontes do Google
  *   vitrine     loja — o próprio Worker e, se a lojista ligar, o Google
- *               Analytics. A vitrine pode estar no domínio da lojista, então
+ *               Analytics e o Meta Pixel. A vitrine pode estar no domínio da lojista, então
  *               o HSTS não se estende aos subdomínios dela.
  */
 import type { Context, MiddlewareHandler } from 'hono'
@@ -39,10 +39,10 @@ const CSP_PLATAFORMA = [
 // para o checkout do Mercado Pago, e um domínio esquecido ali travaria a venda.
 const CSP_VITRINE = [
   "default-src 'self'",
-  "script-src 'self' https://www.googletagmanager.com",
+  "script-src 'self' https://www.googletagmanager.com https://connect.facebook.net",
   "style-src 'self' 'unsafe-inline'",
-  "img-src 'self' data: https://*.google-analytics.com https://*.googletagmanager.com",
-  "connect-src 'self' https://*.google-analytics.com https://*.analytics.google.com https://*.googletagmanager.com",
+  "img-src 'self' data: https://*.google-analytics.com https://*.googletagmanager.com https://www.facebook.com",
+  "connect-src 'self' https://*.google-analytics.com https://*.analytics.google.com https://*.googletagmanager.com https://www.facebook.com https://connect.facebook.net",
   "frame-ancestors 'none'",
   "base-uri 'self'",
   "object-src 'none'",

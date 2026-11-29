@@ -20,6 +20,7 @@ import { servirImagem } from './lib/arquivos'
 import { servirEstatico } from './estaticos'
 import { renovarTokensVencendo } from './lib/conta-mp'
 import { reconciliarPendentes } from './lib/pedidos'
+import { lembrarPagamentos, pedirAvaliacoes } from './lib/lembretes'
 import { reconciliarAssinaturas } from './lib/assinaturas'
 import { usarApiDeTeste } from './lib/mercadopago'
 import { usarStripeDeTeste } from './lib/stripe'
@@ -114,12 +115,25 @@ export default {
     return plataforma.fetch(req, env, ctx)
   },
 
-  async scheduled(_evento: ScheduledController, env: Env, ctx: ExecutionContext): Promise<void> {
+  // Roda de hora em hora. A conferência de pedidos e o lembrete de pagamento
+  // rodam sempre; a faxina, os tokens, as assinaturas e os domínios, uma vez
+  // por dia (às 6h UTC).
+  async scheduled(evento: ScheduledController, env: Env, ctx: ExecutionContext): Promise<void> {
     usarApiDeTeste(env.MP_API_TESTE)
     usarStripeDeTeste(env.STRIPE_API_TESTE)
     usarCloudflareDeTeste(env.CF_API_TESTE)
     ctx.waitUntil(
       (async () => {
+        const pedidos = await reconciliarPendentes(env)
+        const lembretes = await lembrarPagamentos(env)
+        // Pedido de avaliação às 13h UTC (10h em Brasília): e-mail de manhã, não de madrugada.
+        const hora = new Date(evento.scheduledTime).getUTCHours()
+        const avaliacoes = hora === 13 ? await pedirAvaliacoes(env) : 0
+        if (avaliacoes) console.log(`[cron] pedidos de avaliação=${avaliacoes}`)
+        if (hora !== 6) {
+          console.log(`[cron] pedidos pagos achados=${pedidos} lembretes=${lembretes}`)
+          return
+        }
         const agora = new Date().toISOString()
         await env.DB.batch([
           env.DB.prepare('DELETE FROM sessoes WHERE expira_em < ?').bind(agora),
@@ -128,11 +142,10 @@ export default {
           env.DB.prepare('DELETE FROM avisos_mp WHERE criado_em < ?').bind(new Date(Date.now() - 90 * 86_400_000).toISOString()),
         ])
         const tokens = await renovarTokensVencendo(env)
-        const pedidos = await reconciliarPendentes(env)
         const assinaturas = await reconciliarAssinaturas(env)
         const dominios = await revisarDominios(env)
         console.log(
-          `[cron] tokens renovados=${tokens} pedidos pagos achados=${pedidos} assinaturas conferidas=${assinaturas} dominios ativados=${dominios.ativados} removidos=${dominios.removidos}`,
+          `[cron] tokens renovados=${tokens} pedidos pagos achados=${pedidos} lembretes=${lembretes} assinaturas conferidas=${assinaturas} dominios ativados=${dominios.ativados} removidos=${dominios.removidos}`,
         )
       })(),
     )

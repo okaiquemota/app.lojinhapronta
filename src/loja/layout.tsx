@@ -14,9 +14,18 @@ export type Meta = {
   jsonld?: object
   /** Sem JS, recarrega a página sozinha a cada N segundos (pedido esperando o Pix). */
   atualizar?: number
+  /** Eventos de medição desta página (Google Analytics e Meta Pixel), disparados pelo loja.js. */
+  eventos?: EventoMedicao[]
   /** Item do menu aceso: '/', '/produtos', '/sobre', '/contato', '/meus-pedidos'. */
   secao?: string
 }
+
+/**
+ * Um evento de medição. `ga` e `meta` são os nomes padrão de cada um
+ * (view_item/ViewContent, begin_checkout/InitiateCheckout, purchase/Purchase).
+ * `unico` impede que recarregar a página conte a compra duas vezes.
+ */
+export type EventoMedicao = { ga: string; meta: string; valor: number; ids: string[]; itens?: { id: string; nome: string; preco: number }[]; unico?: string }
 
 /** Link interno da vitrine, respeitando o modo (subdomínio ou /loja/<slug>). */
 export const ir = (base: string, caminho: string) => (caminho === '/' ? base || '/' : `${base}${caminho}`)
@@ -78,6 +87,8 @@ export function Vitrine(
   const temSobre = loja.sobre.trim().length > 0
   const ga4 = loja.ga4 && /^G-[A-Z0-9]+$/.test(loja.ga4) ? loja.ga4 : null
   const cats = p.categorias ?? []
+  const pixel = loja.meta_pixel && /^\d{10,20}$/.test(loja.meta_pixel) ? loja.meta_pixel : null
+  const eventos = (ga4 || pixel) && meta.eventos?.length ? JSON.stringify(meta.eventos) : undefined
   const menu = [
     { caminho: '/', texto: 'Início' },
     { caminho: '/produtos', texto: 'Produtos' },
@@ -115,7 +126,7 @@ export function Vitrine(
           {ga4 && <script async src={`https://www.googletagmanager.com/gtag/js?id=${ga4}`}></script>}
           <script src={urlEstatico('loja.js')} defer></script>
         </head>
-        <body data-ga4={ga4 ?? undefined}>
+        <body data-ga4={ga4 ?? undefined} data-pixel={pixel ?? undefined} data-eventos={eventos}>
           <a class="pular" href="#conteudo">
             Pular para o conteúdo
           </a>
@@ -431,6 +442,19 @@ export function AvisoLoja(p: PropsWithChildren<{ tipo?: 'ok' | 'erro' | 'info'; 
       <Icone d={tipo === 'ok' ? ICONES.ok : tipo === 'erro' ? ICONES.alerta : ICONES.info} />
       <div>{p.children}</div>
     </div>
+  )
+}
+
+/** Estrelas da nota (visual); o número vai escrito para o leitor de tela. */
+export function Estrelas({ nota, rotulo }: { nota: number; rotulo?: string }) {
+  const n = Math.max(0, Math.min(5, Math.round(nota)))
+  return (
+    <span class="estrelas" role="img" aria-label={rotulo ?? `Nota ${n} de 5`}>
+      <span aria-hidden="true">{'★'.repeat(n)}</span>
+      <span aria-hidden="true" class="estrelas__vazias">
+        {'★'.repeat(5 - n)}
+      </span>
+    </span>
   )
 }
 

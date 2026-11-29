@@ -89,6 +89,20 @@ export async function arquivoDaLoja(env: Env, lojaId: string, key: string): Prom
   return h ? { key, nome: key.split('/').pop()!, tamanho: h.size } : null
 }
 
+/**
+ * Cópia de um arquivo ou imagem da loja com chave nova (para duplicar produto):
+ * cada produto tem os seus, e apagar um nunca leva o do outro.
+ */
+export async function copiarDaLoja(env: Env, lojaId: string, key: string): Promise<string | null> {
+  const obj = await env.ARQUIVOS.get(key)
+  if (!obj) return null
+  const nova = key.startsWith(`img/${lojaId}/`)
+    ? `img/${lojaId}/${gerarId()}.${key.split('.').pop()}`
+    : `arq/${lojaId}/${gerarId()}/${key.split('/').pop()}`
+  await env.ARQUIVOS.put(nova, obj.body, { httpMetadata: obj.httpMetadata })
+  return nova
+}
+
 export async function apagar(env: Env, ...keys: (string | null | undefined)[]): Promise<void> {
   const k = keys.filter((x): x is string => !!x)
   if (k.length) await env.ARQUIVOS.delete(k)

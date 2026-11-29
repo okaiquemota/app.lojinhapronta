@@ -141,6 +141,17 @@ const INCLUSO = [
       'E-mail automático com o link do arquivo pro cliente',
       'Limite de quantas vezes cada arquivo pode ser baixado',
       'Página "Meus pedidos" pro cliente baixar de novo',
+      'Kit com vários arquivos num produto só',
+    ],
+  },
+  {
+    titulo: 'Pra vender mais',
+    itens: [
+      'Cupom de desconto, com link pronto pra mandar no WhatsApp',
+      'Promoção "leve 3, pague 2" no carrinho',
+      'Desconto pra quem paga com Pix',
+      'Lembrete por e-mail pra quem gerou o Pix e não pagou',
+      'Avaliações com estrelas de quem comprou',
     ],
   },
   {
@@ -157,7 +168,7 @@ const INCLUSO = [
       'Título e descrição prontos pro Google em todas as páginas',
       'Link da loja pronto pra bio do Instagram',
       'Botão de WhatsApp flutuante pra dúvida antes da compra',
-      'Google Analytics, se você quiser medir as visitas',
+      'Google Analytics e Meta Pixel, se você quiser medir as visitas e os anúncios',
     ],
   },
   {

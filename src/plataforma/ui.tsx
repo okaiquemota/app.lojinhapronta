@@ -372,6 +372,11 @@ const ICONES: Record<string, string> = {
   baixar: 'M12 4v10m0 0l-4-4m4 4l4-4M5 19h14',
   loja: 'M4 9l1.5-5h13L20 9M4 9h16M4 9v11h16V9M9 20v-6h6v6',
   email: 'M3 6h18v12H3zM3 7l9 6 9-6',
+  descontos: 'M3 12V4h8l10 10-8 8zM7.5 7.5h.01',
+  clientes: 'M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM2 21a7 7 0 0 1 14 0M16 3.1a4 4 0 0 1 0 7.8M22 21a7 7 0 0 0-4.5-6.5',
+  relatorios: 'M4 20V10M10 20V4M16 20v-7M22 20H2',
+  avaliacoes: 'M4 5h16v11H10l-5 4v-4H4zM9 10.5h.01M12 10.5h.01M15 10.5h.01',
+  estrela: 'M12 3l2.8 5.7 6.2.9-4.5 4.4 1 6.2L12 17.3 6.5 20.2l1-6.2L3 9.6l6.2-.9z',
   atualizar: 'M20 11a8 8 0 1 0-2.3 5.7M20 5v6h-6',
 }
 

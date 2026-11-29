@@ -14,12 +14,43 @@ import { agora, reais } from './formato'
 import { plano as buscarPlano } from './lojas'
 import { criarPreferencia, descritorFatura, metodoDoPagamento, pagamentosDaReferencia, buscarPagamento, type Pagamento } from './mercadopago'
 import { gerarId, gerarToken } from './seguranca'
+import { calcularDescontos, codigoDeCupom, type Calculo, type Cupom, type LinhaDesconto, type Promocao } from './descontos'
 
 export class ErroVenda extends Error {}
+
+/** Tudo o que não é Pix, para o checkout com o preço do Pix. */
+const SO_PIX = [{ id: 'credit_card' }, { id: 'debit_card' }, { id: 'ticket' }, { id: 'prepaid_card' }, { id: 'atm' }]
 
 export async function pedidoPorToken(env: Env, lojaId: string, token: string): Promise<Pedido | null> {
   if (!token || token.length > 100) return null
   return env.DB.prepare('SELECT * FROM pedidos WHERE loja_id = ? AND token = ?').bind(lojaId, token).first<Pedido>()
+}
+
+/** Os descontos que o pedido teve ("Cupom X −R$ 5,00"), para mostrar. */
+export function descontosDoPedido(p: Pick<Pedido, 'descontos'>): LinhaDesconto[] {
+  try {
+    const v = JSON.parse(p.descontos || '[]')
+    return Array.isArray(v) ? v.filter((l) => l && typeof l.rotulo === 'string' && Number.isFinite(l.centavos)) : []
+  } catch {
+    return []
+  }
+}
+
+/** Cupom (pelo código digitado) e promoções da loja, para a conta do carrinho. */
+export async function regrasDeDesconto(env: Env, lojaId: string, codigo?: string | null): Promise<{ cupom: Cupom | null; promocoes: Promocao[]; codigoInexistente: boolean }> {
+  const cod = codigo ? codigoDeCupom(codigo) : ''
+  const [cupom, promos] = await Promise.all([
+    cod ? env.DB.prepare('SELECT * FROM cupons WHERE loja_id = ? AND codigo = ?').bind(lojaId, cod).first<Cupom>() : null,
+    env.DB.prepare('SELECT * FROM promocoes WHERE loja_id = ? AND ativo = 1').bind(lojaId).all<Promocao>(),
+  ])
+  return { cupom: cupom ?? null, promocoes: promos.results, codigoInexistente: !!cod && !cupom }
+}
+
+/** A conta do carrinho, igual à que o pedido vai fazer. */
+export async function contaDoCarrinho(env: Env, loja: Loja, precos: number[], o: { cupom?: string | null; comPix?: boolean }): Promise<Calculo & { codigoInexistente: boolean }> {
+  const regras = await regrasDeDesconto(env, loja.id, o.cupom)
+  const calc = calcularDescontos({ precos, cupom: regras.cupom, promocoes: regras.promocoes, pixPct: loja.desconto_pix, comPix: o.comPix, agora: agora(), reais })
+  return { ...calc, codigoInexistente: regras.codigoInexistente }
 }
 
 export async function itensDoPedido(env: Env, pedidoId: string): Promise<PedidoItem[]> {
@@ -41,6 +72,7 @@ export async function criarPedido(
   produtoIds: string[],
   cliente: { nome: string; email: string },
   urlVitrine: string,
+  opcoes: { cupom?: string | null; comPix?: boolean } = {},
 ): Promise<{ pedido: Pedido; destino: string }> {
   const ids = [...new Set(produtoIds)].slice(0, 50)
   if (!ids.length) throw new ErroVenda('Seu carrinho está vazio.')
@@ -54,7 +86,9 @@ export async function criarPedido(
   const produtos = r.results
   if (!produtos.length) throw new ErroVenda('Os produtos do carrinho não estão mais à venda.')
 
-  const total = produtos.reduce((s, p) => s + p.preco_centavos, 0)
+  const comPix = !!opcoes.comPix && loja.desconto_pix > 0
+  const calc = await contaDoCarrinho(env, loja, produtos.map((p) => p.preco_centavos), { cupom: opcoes.cupom, comPix })
+  const total = calc.total
   const conta = total > 0 ? await contaDaLoja(env, loja.id) : null
   if (total > 0 && !conta) {
     throw new ErroVenda('Esta loja ainda não ativou os pagamentos. Fale com a loja pelo WhatsApp para comprar.')
@@ -83,6 +117,14 @@ export async function criarPedido(
     pago_em: null,
     verificado_em: null,
     email_enviado_em: null,
+    subtotal_centavos: calc.subtotal,
+    desconto_centavos: calc.desconto,
+    descontos: JSON.stringify(calc.linhas),
+    cupom_id: calc.cupom?.id ?? null,
+    cupom_codigo: calc.cupom?.codigo ?? null,
+    so_pix: comPix && calc.linhas.some((l) => l.rotulo.endsWith('no Pix')) ? 1 : 0,
+    lembrete_enviado_em: null,
+    avaliacao_pedida_em: null,
   }
 
   // Taxa da plataforma: só existe com conta conectada pelo botão (OAuth), que é
@@ -94,9 +136,26 @@ export async function criarPedido(
 
   await env.DB.batch([
     env.DB.prepare(
-      `INSERT INTO pedidos (id, loja_id, numero, token, cliente_nome, cliente_email, total_centavos, taxa_centavos, status, criado_em)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'pendente', ?)`,
-    ).bind(pedido.id, loja.id, pedido.numero, pedido.token, pedido.cliente_nome, pedido.cliente_email, total, pedido.taxa_centavos, pedido.criado_em),
+      `INSERT INTO pedidos (id, loja_id, numero, token, cliente_nome, cliente_email, total_centavos, taxa_centavos, status, criado_em,
+         subtotal_centavos, desconto_centavos, descontos, cupom_id, cupom_codigo, so_pix)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'pendente', ?, ?, ?, ?, ?, ?, ?)`,
+    ).bind(
+      pedido.id,
+      loja.id,
+      pedido.numero,
+      pedido.token,
+      pedido.cliente_nome,
+      pedido.cliente_email,
+      total,
+      pedido.taxa_centavos,
+      pedido.criado_em,
+      pedido.subtotal_centavos,
+      pedido.desconto_centavos,
+      pedido.descontos,
+      pedido.cupom_id,
+      pedido.cupom_codigo,
+      pedido.so_pix,
+    ),
     ...produtos.map((p) =>
       env.DB.prepare(
         `INSERT INTO pedido_itens (id, pedido_id, produto_id, nome, preco_centavos, arquivo_key, arquivo_nome, limite_downloads)
@@ -114,13 +173,13 @@ export async function criarPedido(
 
   const https = urlPedido.startsWith('https://')
   const pref = await criarPreferencia(conta!.token, {
-    items: produtos.map((p) => ({
-      id: p.id,
-      title: p.nome.slice(0, 250),
-      quantity: 1,
-      unit_price: p.preco_centavos / 100,
-      currency_id: 'BRL',
-    })),
+    // Com desconto, cada item vai com a sua parte do preço final (a soma bate
+    // com o total). Item que ficou de graça não vai: o Mercado Pago recusa 0.
+    items: produtos
+      .map((p, i) => ({ id: p.id, title: p.nome.slice(0, 250), quantity: 1, unit_price: calc.precos[i]! / 100, currency_id: 'BRL' as const }))
+      .filter((i) => i.unit_price > 0),
+    // Preço do Pix: o checkout abre só com Pix.
+    payment_methods: pedido.so_pix ? { excluded_payment_types: SO_PIX } : undefined,
     payer: { name: cliente.nome, email: pedido.cliente_email },
     external_reference: pedido.id,
     notification_url: env.APP_URL.startsWith('https://') ? `${env.APP_URL}/webhooks/mercadopago?loja=${loja.id}` : undefined,
@@ -134,6 +193,75 @@ export async function criarPedido(
   await env.DB.prepare('UPDATE pedidos SET mp_preferencia_id = ? WHERE id = ?').bind(pref.id, pedido.id).run()
   pedido.mp_preferencia_id = pref.id
   return { pedido, destino: pref.init_point }
+}
+
+/**
+ * Venda manual: a lojista vendeu fora da loja (Pix direto, WhatsApp) e quer
+ * entregar os arquivos pelo sistema. O pedido nasce pago, sem Mercado Pago, e
+ * a compradora recebe o e-mail com o link (se a lojista quiser).
+ */
+export async function criarVendaManual(
+  env: Env,
+  loja: Loja,
+  produtoIds: string[],
+  cliente: { nome: string; email: string },
+  o: { totalCentavos: number | null; enviarEmail: boolean },
+): Promise<Pedido> {
+  const ids = [...new Set(produtoIds)].slice(0, 50)
+  if (!ids.length) throw new ErroVenda('Escolha pelo menos um produto.')
+  const r = await env.DB.prepare(
+    `SELECT * FROM produtos WHERE loja_id = ? AND arquivado = 0 AND arquivo_key IS NOT NULL AND id IN (${ids.map(() => '?').join(',')})`,
+  )
+    .bind(loja.id, ...ids)
+    .all<Produto>()
+  if (!r.results.length) throw new ErroVenda('Esses produtos não têm arquivo para entregar.')
+  const subtotal = r.results.reduce((s, p) => s + p.preco_centavos, 0)
+  const total = o.totalCentavos == null ? subtotal : Math.max(0, o.totalCentavos)
+  const desconto = Math.max(0, subtotal - total)
+  const seq = await env.DB.prepare('UPDATE lojas SET ultimo_pedido = ultimo_pedido + 1 WHERE id = ? RETURNING ultimo_pedido').bind(loja.id).first<{ ultimo_pedido: number }>()
+  const t = agora()
+  const pedido: Pedido = {
+    id: gerarId(),
+    loja_id: loja.id,
+    numero: seq!.ultimo_pedido,
+    token: gerarToken(24),
+    cliente_nome: cliente.nome,
+    cliente_email: cliente.email.toLowerCase(),
+    total_centavos: total,
+    taxa_centavos: 0,
+    status: 'pago',
+    metodo: 'manual',
+    mp_preferencia_id: null,
+    mp_pagamento_id: null,
+    mp_status: null,
+    criado_em: t,
+    pago_em: t,
+    verificado_em: null,
+    email_enviado_em: null,
+    subtotal_centavos: subtotal,
+    desconto_centavos: desconto,
+    descontos: JSON.stringify(desconto ? [{ rotulo: 'Desconto na venda manual', centavos: desconto }] : []),
+    cupom_id: null,
+    cupom_codigo: null,
+    so_pix: 0,
+    lembrete_enviado_em: null,
+    avaliacao_pedida_em: null,
+  }
+  await env.DB.batch([
+    env.DB.prepare(
+      `INSERT INTO pedidos (id, loja_id, numero, token, cliente_nome, cliente_email, total_centavos, taxa_centavos, status, metodo, criado_em, pago_em,
+         subtotal_centavos, desconto_centavos, descontos)
+       VALUES (?, ?, ?, ?, ?, ?, ?, 0, 'pago', 'manual', ?, ?, ?, ?, ?)`,
+    ).bind(pedido.id, loja.id, pedido.numero, pedido.token, pedido.cliente_nome, pedido.cliente_email, total, t, t, subtotal, desconto, pedido.descontos),
+    ...r.results.map((p) =>
+      env.DB.prepare(
+        `INSERT INTO pedido_itens (id, pedido_id, produto_id, nome, preco_centavos, arquivo_key, arquivo_nome, limite_downloads)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+      ).bind(gerarId(), pedido.id, p.id, p.nome, p.preco_centavos, p.arquivo_key, p.arquivo_nome, p.limite_downloads),
+    ),
+  ])
+  if (o.enviarEmail) await enviarEmailsDoPedido(env, pedido.id, true)
+  return pedido
 }
 
 /**
@@ -170,7 +298,7 @@ async function aplicarPagamento(env: Env, pedido: Pedido, p: Pagamento): Promise
 
   if (pagoCerto && pedido.status === 'pendente') {
     await marcarPago(env, pedido, { metodo: metodoDoPagamento(p), mpPagamentoId: String(p.id), mpStatus: p.status })
-    return { ...pedido, status: 'pago', metodo: metodoDoPagamento(p), mp_pagamento_id: String(p.id), mp_status: p.status }
+    return { ...pedido, status: 'pago', pago_em: agora(), metodo: metodoDoPagamento(p), mp_pagamento_id: String(p.id), mp_status: p.status }
   }
 
   if ((p.status === 'refunded' || p.status === 'charged_back') && pedido.status !== 'reembolsado') {
@@ -203,7 +331,11 @@ async function marcarPago(
   )
     .bind(agora(), d.metodo, d.mpPagamentoId, d.mpStatus, pedido.id)
     .run()
-  if (r.meta.changes > 0) await enviarEmailsDoPedido(env, pedido.id)
+  if (r.meta.changes > 0) {
+    // O cupom só conta como usado quando o pedido é pago.
+    if (pedido.cupom_id) await env.DB.prepare('UPDATE cupons SET usos = usos + 1 WHERE id = ?').bind(pedido.cupom_id).run()
+    await enviarEmailsDoPedido(env, pedido.id)
+  }
 }
 
 /** E-mail da compradora (com o link dos arquivos) e aviso de venda para a lojista. */
@@ -215,7 +347,10 @@ export async function enviarEmailsDoPedido(env: Env, pedidoId: string, soComprad
   const dono = await env.DB.prepare('SELECT email FROM usuarios WHERE id = ?').bind(loja.dono_id).first<{ email: string }>()
   const itens = await itensDoPedido(env, pedido.id)
   const link = `${urlDaLoja(env, loja)}/pedido/${pedido.token}`
-  const listaItens = itens.map((i) => `• ${escaparHtml(i.nome)}`).join('<br>')
+  const listaItens = [
+    ...itens.map((i) => `• ${escaparHtml(i.nome)}`),
+    ...descontosDoPedido(pedido).map((l) => `<span style="color:#5b6468">${escaparHtml(l.rotulo)}: −${reais(l.centavos)}</span>`),
+  ].join('<br>')
 
   const ok = await enviarEmail(env, {
     para: pedido.cliente_email,
