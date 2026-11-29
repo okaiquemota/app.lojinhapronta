@@ -271,7 +271,7 @@ hr { border: 0; border-top: 1px solid var(--borda); margin: 0; }
   position: fixed; inset: 0 auto 0 0; z-index: 40; width: var(--lateral);
   display: flex; flex-direction: column; gap: var(--e-5);
   padding: var(--e-4) var(--e-3); overflow-y: auto;
-  background: var(--superficie); border-right: 1px solid var(--borda);
+  background: var(--fundo-2);
 }
 .lateral__topo { display: flex; align-items: center; justify-content: space-between; padding: var(--e-1) var(--e-2); }
 .lateral__fechar { display: none; }
@@ -293,10 +293,11 @@ hr { border: 0; border-top: 1px solid var(--borda); margin: 0; }
   background: none; color: var(--texto-2); font-weight: var(--peso-medio); text-align: left; text-decoration: none; cursor: pointer;
   transition: background-color var(--duracao) var(--curva), color var(--duracao) var(--curva);
 }
-.lateral .lateral__loja { display: grid; gap: .125rem; padding: var(--e-3); border: 1px solid var(--borda); }
+.lateral .lateral__loja { display: grid; gap: .125rem; padding: var(--e-3); border: 1px solid var(--borda); background: var(--superficie); }
 .lateral a:hover, .lateral button:hover { background: var(--fundo); color: var(--texto); }
-.lateral a[aria-current="page"] { background: var(--fundo-2); color: var(--texto); font-weight: var(--peso-forte); }
-.lateral a[aria-current="page"] .icone { color: var(--marca); }
+.lateral a .icone { color: var(--marca); }
+.lateral a[aria-current="page"] { background: var(--marca); color: var(--sobre-acento); font-weight: var(--peso-forte); }
+.lateral a[aria-current="page"] .icone { color: var(--sobre-acento); }
 .lateral .marca { width: auto; padding: 0; color: var(--texto); font-weight: var(--peso-forte); }
 .lateral .marca:hover { background: none; }
 
@@ -308,7 +309,7 @@ hr { border: 0; border-top: 1px solid var(--borda); margin: 0; }
   border-bottom: 1px solid;
 }
 .faixa-plano a { color: inherit; font-weight: var(--peso-forte); }
-.faixa-plano--info { background: var(--info-fundo); color: var(--info); border-color: color-mix(in srgb, var(--info) 12%, transparent); }
+.faixa-plano--info { background: var(--sol-claro); color: var(--texto); border-color: var(--borda); }
 .faixa-plano--alerta { background: var(--alerta-fundo); color: var(--alerta); border-color: color-mix(in srgb, var(--alerta) 15%, transparent); }
 .faixa-plano--erro { background: var(--erro-fundo); color: var(--erro); border-color: color-mix(in srgb, var(--erro) 15%, transparent); }
 
@@ -375,7 +376,7 @@ hr { border: 0; border-top: 1px solid var(--borda); margin: 0; }
 .link-loja__acoes { display: flex; gap: var(--e-2); flex-wrap: wrap; }
 
 .progresso { height: 4px; border-radius: var(--r-cheio); background: var(--fundo-2); overflow: hidden; }
-.progresso span { display: block; height: 100%; border-radius: inherit; background: var(--ok); }
+.progresso span { display: block; height: 100%; border-radius: inherit; background: var(--agua); }
 .passos-lista { list-style: none; margin: 0; padding: 0; }
 .passos-lista li { display: flex; gap: var(--e-3); align-items: flex-start; padding: var(--e-3) 0; border-top: 1px solid var(--borda); }
 .passos-lista li:first-child { border-top: 0; padding-top: 0; }
@@ -392,11 +393,14 @@ hr { border: 0; border-top: 1px solid var(--borda); margin: 0; }
 .feito strong { color: var(--texto-3); font-weight: var(--peso-medio); }
 
 .numeros {
-  display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr)); gap: 1px;
-  background: var(--borda); border: 1px solid var(--borda); border-radius: var(--r-3); overflow: hidden;
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr)); gap: var(--e-3);
 }
 /* Coluna com o valor no pé: se um rótulo quebra em duas linhas, os valores da mesma linha continuam alinhados. */
-.numero { display: flex; flex-direction: column; gap: var(--e-1); padding: var(--e-5); background: var(--superficie); }
+.numero { display: flex; flex-direction: column; gap: var(--e-1); padding: var(--e-5); border: 1px solid var(--borda); border-left: 5px solid var(--marca); border-radius: var(--r-3); background: var(--superficie); }
+/* as quatro cores da casa, em ciclo */
+.numero:nth-child(4n+2) { border-left-color: var(--acento); }
+.numero:nth-child(4n+3) { border-left-color: var(--sol); }
+.numero:nth-child(4n+4) { border-left-color: var(--agua); }
 .numero span { display: block; font-size: var(--t-2); color: var(--texto-3); }
 .numero strong { display: block; margin-top: auto; font-size: var(--t-6); font-weight: var(--peso-forte); letter-spacing: var(--tracking-titulo); font-variant-numeric: tabular-nums; }
 .numero small { font-size: var(--t-3); font-weight: var(--peso-normal); color: var(--texto-3); letter-spacing: 0; }

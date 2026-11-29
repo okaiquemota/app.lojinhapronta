@@ -21,7 +21,7 @@ export function Documento(p: PropsWithChildren<{ titulo: string; descricao?: str
           <title>{p.titulo}</title>
           {p.descricao && <meta name="description" content={p.descricao} />}
           {!p.indexar && <meta name="robots" content="noindex" />}
-          <meta name="theme-color" content="#f6f6f4" />
+          <meta name="theme-color" content="#fbf5ec" />
           <link rel="icon" type="image/svg+xml" href={urlEstatico('favicon.svg')} />
           <link rel="preconnect" href="https://fonts.googleapis.com" />
           <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="" />
