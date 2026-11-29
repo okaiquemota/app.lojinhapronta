@@ -71,9 +71,14 @@ export async function limiteDeProdutos(env: Env, loja: Loja): Promise<number | n
   return p ? p.limite_produtos : 0
 }
 
-/** Domínio próprio: só nos planos que dão direito a ele. Durante o teste vale o maior plano. */
+/**
+ * Domínio próprio: só para assinante pagante de um plano que dá direito a ele.
+ * No teste grátis não (cada domínio pode custar para a plataforma), e assinatura
+ * vencida também não: o cron desliga o domínio de quem perdeu o direito.
+ */
 export async function podeTerDominio(env: Env, loja: Loja): Promise<boolean> {
-  if (situacaoDaAssinatura(loja).tipo === 'teste') return true
+  const s = situacaoDaAssinatura(loja)
+  if (s.tipo !== 'assinante' && s.tipo !== 'cancelada') return false
   const p = await plano(env, loja.plano_id)
   return !!p?.dominio_proprio
 }
