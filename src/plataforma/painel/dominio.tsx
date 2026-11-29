@@ -1,14 +1,15 @@
 import type { AppPainel, Ctx } from './comum'
 import { tela } from './comum'
-import { Botao, Campo, Cartao, Etiqueta, Nota, avisar } from '../ui'
+import { Botao, Campo, Cartao, Etiqueta, Marcador, Nota, avisar } from '../ui'
 import { campo } from '../../lib/formato'
-import { nomeDoRegistro, normalizarDominio } from '../../lib/dominio'
+import { ehRaizDoDominio, nomeDoRegistro, normalizarDominio } from '../../lib/dominio'
 import { cloudflarePronta } from '../../lib/cloudflare'
 import { ErroDominio, cadastrarDominio, conferirDominio, removerDominio } from '../../lib/dominio-proprio'
 import { podeTerDominio } from '../../lib/lojas'
 import type { Loja } from '../../tipos'
 
 function raizDe(dominio: string): string {
+  if (ehRaizDoDominio(dominio)) return dominio
   return dominio.slice(nomeDoRegistro(dominio).length + 1)
 }
 
@@ -29,11 +30,26 @@ function Remover({ dominio }: { dominio: string }) {
 
 function Instrucoes({ env, loja, motivo }: { env: Ctx['env']; loja: Loja; motivo: string | null }) {
   const d = loja.dominio!
+  const naRaiz = ehRaizDoDominio(d)
   return (
     <Cartao titulo={d} acao={<Etiqueta cor="amarelo">Esperando o apontamento</Etiqueta>}>
-      <p>Falta um passo, feito no site onde você comprou o domínio (Registro.br, GoDaddy, Hostinger…).</p>
+      {naRaiz ? (
+        <p>
+          Falta um passo, feito onde fica o DNS do domínio. Sem o www, o registro só funciona num DNS que aceita CNAME na raiz, como a{' '}
+          <strong>Cloudflare</strong> (grátis). No Registro.br não funciona: lá, use o endereço com www.
+        </p>
+      ) : (
+        <p>Falta um passo, feito no site onde você comprou o domínio (Registro.br, GoDaddy, Hostinger…).</p>
+      )}
       <ol class="pilha-botoes">
-        <li>Entre na sua conta lá e abra a parte de <strong>DNS</strong> (no Registro.br: clique no domínio e depois em “Configurar zona DNS”).</li>
+        {naRaiz ? (
+          <li>
+            Na Cloudflare, abra o domínio e depois <strong>DNS → Records</strong>. Se já houver um registro <code>A</code>, <code>AAAA</code> ou{' '}
+            <code>CNAME</code> com o nome <code>@</code> (ou o próprio domínio), apague antes.
+          </li>
+        ) : (
+          <li>Entre na sua conta lá e abra a parte de <strong>DNS</strong> (no Registro.br: clique no domínio e depois em “Configurar zona DNS”).</li>
+        )}
         <li>
           Crie um registro novo com estes dados:
           <dl class="dados">
@@ -116,6 +132,13 @@ export function rotasDominio(app: AppPainel) {
             </a>
             , com cadeado de site seguro. Quem entrar pelo endereço antigo ({`${l.slug}.${env.DOMINIO_RAIZ}`}) é levado para ele.
           </p>
+          {l.dominio === raiz && (
+            <p class="campo__ajuda">
+              Quem digitar <strong>www.{raiz}</strong> chega na loja se você criar, na Cloudflare, a regra pronta “Redirect from WWW to root” (em{' '}
+              <strong>Rules → Templates</strong>) e um registro <code>CNAME</code> com o nome <code>www</code> apontando para <code>{raiz}</code>, com a nuvem
+              laranja.
+            </p>
+          )}
           {l.dominio !== raiz && (
             <p class="campo__ajuda">
               Quem digitar só <strong>{raiz}</strong>, sem o “{nomeDoRegistro(l.dominio)}.”, chega na loja se o site do seu domínio tiver a opção de
@@ -152,6 +175,11 @@ export function rotasDominio(app: AppPainel) {
                 </>
               }
             />
+            <Marcador
+              nome="sem_www"
+              rotulo="Usar sem o www (sualoja.com.br)"
+              ajuda="Só funciona se o DNS do domínio estiver na Cloudflare ou num provedor com registro ALIAS/ANAME. No Registro.br, deixe desmarcado."
+            />
             <div>
               <Botao>Conectar domínio</Botao>
             </div>
@@ -170,7 +198,8 @@ export function rotasDominio(app: AppPainel) {
       avisar(c, 'O domínio próprio é para assinantes do plano Profissional (não vale no teste grátis).', 'erro')
       return c.redirect('/painel/dominio')
     }
-    const n = normalizarDominio(campo((await c.req.parseBody()).dominio, 300), c.env)
+    const corpo = await c.req.parseBody()
+    const n = normalizarDominio(campo(corpo.dominio, 300), c.env, { semWww: corpo.sem_www === '1' })
     if ('erro' in n) {
       avisar(c, n.erro, 'erro')
       return c.redirect('/painel/dominio')

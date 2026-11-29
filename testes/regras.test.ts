@@ -208,6 +208,19 @@ describe('domínio próprio', () => {
     assert.equal(ok('lojadaana.com.br.'), 'www.lojadaana.com.br')
   })
 
+  it('sem www, quando a lojista escolhe: a raiz fica raiz', () => {
+    const sem = (e: string) => {
+      const r = normalizarDominio(e, env, { semWww: true })
+      assert.ok('dominio' in r)
+      return r.dominio
+    }
+    assert.equal(sem('lojadokiwi.com.br'), 'lojadokiwi.com.br')
+    assert.equal(sem('www.lojadokiwi.com.br'), 'lojadokiwi.com.br')
+    assert.equal(sem('https://LojaDoKiwi.com/'), 'lojadokiwi.com')
+    assert.equal(sem('loja.anaprofessora.com.br'), 'loja.anaprofessora.com.br')
+    assert.ok('erro' in normalizarDominio('lojinhapronta.com.br', env, { semWww: true }))
+  })
+
   it('recusa domínio inválido ou da própria plataforma', () => {
     erro('')
     erro('lojadaana')
@@ -223,6 +236,8 @@ describe('domínio próprio', () => {
     assert.equal(nomeDoRegistro('www.lojadaana.com.br'), 'www')
     assert.equal(nomeDoRegistro('loja.anaprofessora.com.br'), 'loja')
     assert.equal(nomeDoRegistro('www.lojadaana.com'), 'www')
+    assert.equal(nomeDoRegistro('lojadokiwi.com.br'), '@')
+    assert.equal(nomeDoRegistro('lojadaana.com'), '@')
   })
 
   it('conversa com a Cloudflare: reaproveita duplicado e trata 404', async () => {
