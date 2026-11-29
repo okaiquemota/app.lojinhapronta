@@ -94,6 +94,7 @@ export type Loja = {
   assinatura_valida_ate: string | null
   assinatura_cancelada: number
   assinatura_atrasada_desde: string | null
+  isenta: number                  // 1 = loja da casa: no ar sem mensalidade (migrations/0005)
   ultimo_pedido: number
   criada_em: string
   atualizada_em: string

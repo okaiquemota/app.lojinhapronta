@@ -23,6 +23,7 @@ import type { Loja } from '../../tipos'
 class ErroDeEscolha extends Error {}
 
 function EtiquetaPlano({ s, status }: { s: ReturnType<typeof situacaoDaAssinatura>; status: string | null }) {
+  if (s.tipo === 'assinante' && s.isenta) return <Etiqueta cor="verde">Loja da casa</Etiqueta>
   if (s.tipo === 'assinante') return s.atrasada ? <Etiqueta cor="amarelo">Pagamento atrasado</Etiqueta> : <Etiqueta cor="verde">Assinatura ativa</Etiqueta>
   if (s.tipo === 'teste') return <Etiqueta cor="azul">Teste grátis</Etiqueta>
   if (s.tipo === 'cancelada') return <Etiqueta cor="amarelo">Cancelada</Etiqueta>
@@ -177,6 +178,18 @@ export function rotasRecebimento(app: AppPainel) {
   // ── plano da plataforma (Stripe) ────────────────────────────────────────
   app.get('/plano', async (c) => {
     let l = c.get('loja')
+    if (l.isenta) {
+      const atual = await buscarPlano(c.env, l.plano_id)
+      return tela(
+        c,
+        { ativo: 'plano', titulo: 'Plano' },
+        <Cartao titulo="Situação" acao={<EtiquetaPlano s={situacaoDaAssinatura(l)} status={l.assinatura_status} />}>
+          <p>
+            Esta é uma loja da casa: fica no ar sem mensalidade{atual ? <>, com tudo do plano <strong>{atual.nome}</strong></> : ''}.
+          </p>
+        </Cartao>,
+      )
+    }
     const ligado = stripeLigado(c.env)
     // Voltou do Checkout, ou a assinatura pode ter mudado no Stripe: confere antes de mostrar.
     const sessao = c.req.query('checkout')
@@ -279,6 +292,7 @@ export function rotasRecebimento(app: AppPainel) {
   })
 
   app.post('/plano/assinar', async (c) => {
+    if (c.get('loja').isenta) return c.redirect('/painel/plano')
     const p = await buscarPlano(c.env, campo((await c.req.parseBody()).plano, 40))
     if (!p || !p.ativo) {
       avisar(c, 'Escolha um plano.', 'erro')

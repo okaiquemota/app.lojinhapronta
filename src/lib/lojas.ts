@@ -27,7 +27,7 @@ export async function plano(env: Env, id: string | null): Promise<Plano | null> 
 
 export type Situacao =
   | { noAr: true; tipo: 'teste'; ate: string }
-  | { noAr: true; tipo: 'assinante'; atrasada: boolean }
+  | { noAr: true; tipo: 'assinante'; atrasada: boolean; isenta?: true }
   | { noAr: true; tipo: 'cancelada'; ate: string }
   | { noAr: false; tipo: 'vencida' }
   | { noAr: false; tipo: 'fechada' }
@@ -41,6 +41,8 @@ const TOLERANCIA_ATRASO = 14 * 86_400_000
 
 /** A assinatura em dia (ou o teste grátis) é o que mantém a vitrine no ar. */
 export function situacaoDaAssinatura(loja: Loja): Exclude<Situacao, { tipo: 'fechada' }> {
+  // Loja da casa: vale como assinante em dia do plano em plano_id, sem Stripe.
+  if (loja.isenta) return { noAr: true, tipo: 'assinante', atrasada: false, isenta: true }
   const hoje = agora()
   const status = loja.assinatura_status ?? ''
   const validaAte = loja.assinatura_valida_ate

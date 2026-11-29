@@ -350,6 +350,17 @@ endereço para onde o painel mandou):
 curl -X POST http://127.0.0.1:9998/_completar -H 'Content-Type: application/json' -d '{"id": "cs_test_..."}'
 ```
 
+## Loja da casa (sem mensalidade)
+
+A Loja do Kiwi e outras lojas da própria Lojinha Pronta ficam no ar sem pagar.
+Elas contam como assinante em dia do plano em `plano_id` (domínio próprio,
+limites), não aparecem na receita do `/admin` e o painel mostra "Loja da casa"
+no lugar dos botões de assinar. Não tem tela, é um `UPDATE`:
+
+```bash
+npx wrangler d1 execute DB --remote --command "UPDATE lojas SET isenta = 1, plano_id = 'profissional' WHERE slug = 'kiwi'"
+```
+
 ## Importar a Loja do Kiwi (ou outra loja feita pela fábrica)
 
 `ferramentas/importar-loja.mjs` lê o `fabrica/catalogo.json` do repo
