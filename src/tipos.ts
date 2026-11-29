@@ -134,6 +134,18 @@ export type Produto = {
   atualizado_em: string
 }
 
+/** Arquivo a mais de um kit (o primeiro fica em produtos.arquivo_*). */
+export type ArquivoExtra = {
+  id: string
+  produto_id: string
+  loja_id: string
+  arquivo_key: string
+  arquivo_nome: string
+  arquivo_tamanho: number | null
+  ordem: number
+  criado_em: string
+}
+
 export type Pedido = {
   id: string
   loja_id: string

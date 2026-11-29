@@ -7,7 +7,7 @@ import { Hono } from 'hono'
 import type { Context } from 'hono'
 import { getCookie, setCookie } from 'hono/cookie'
 import { raw } from 'hono/html'
-import type { Categoria, Env, Loja, Pedido, Produto, VarsLoja } from '../tipos'
+import type { ArquivoExtra, Categoria, Env, Loja, Pedido, PedidoItem, Produto, VarsLoja } from '../tipos'
 import { AvisoLoja, Bloco, CapaProduto, CartaoProduto, CoresDaLoja, Garantias, ICONES, Icone, IconeZap, Preco, Vitrine, ir, type Meta } from './layout'
 import { urlEstatico } from '../estaticos'
 import { Contato, Privacidade, Reembolso, Termos } from './legal'
@@ -381,12 +381,15 @@ app.get('/produto/:slug', async (c) => {
   const base = c.get('base')
   const p = await c.env.DB.prepare(`SELECT * FROM produtos WHERE ${VITRINE} AND slug = ?`).bind(loja.id, c.req.param('slug')).first<Produto>()
   if (!p) return naoEncontrado(c)
-  const [cat, relacionados] = await Promise.all([
+  const [cat, relacionados, extras] = await Promise.all([
     p.categoria_id ? c.env.DB.prepare('SELECT * FROM categorias WHERE id = ?').bind(p.categoria_id).first<Categoria>() : null,
     c.env.DB.prepare(`SELECT * FROM produtos WHERE ${VITRINE} AND id != ? ORDER BY (categoria_id IS ?) DESC, destaque DESC, criado_em DESC LIMIT 4`)
       .bind(loja.id, p.id, p.categoria_id)
       .all<Produto>(),
+    c.env.DB.prepare('SELECT arquivo_tamanho FROM produto_arquivos WHERE produto_id = ?').bind(p.id).all<{ arquivo_tamanho: number | null }>(),
   ])
+  const nArquivos = 1 + extras.results.length
+  const tamanhoTotal = (p.arquivo_tamanho ?? 0) + extras.results.reduce((s, a) => s + (a.arquivo_tamanho ?? 0), 0)
   const imagens = lista(p.imagens)
   const origem = new URL(c.req.url).origin
   const noCarrinho = lerCarrinho(c).includes(p.id)
@@ -497,8 +500,8 @@ app.get('/produto/:slug', async (c) => {
             <ul class="compra__fatos">
               <li>
                 <Icone d={ICONES.check} />
-                Arquivo digital{ext ? ` · ${ext}` : ''}
-                {p.arquivo_tamanho ? ` · ${tamanhoArquivo(p.arquivo_tamanho)}` : ''}
+                {nArquivos > 1 ? `Kit com ${nArquivos} arquivos` : `Arquivo digital${ext ? ` · ${ext}` : ''}`}
+                {tamanhoTotal ? ` · ${tamanhoArquivo(tamanhoTotal)}` : ''}
               </li>
               <li>
                 <Icone d={ICONES.check} />
@@ -853,6 +856,7 @@ app.get('/pedido/:token', async (c) => {
     }
   }
   const itens = await itensDoPedido(c.env, pedido.id)
+  const kit = pedido.status === 'pago' ? await extrasDosItens(c.env, itens) : new Map<string, (ArquivoExtra & { baixados: number })[]>()
   const recente = Date.now() - Date.parse(pedido.criado_em) < 3 * 3_600_000
   const esperando = pedido.status === 'pendente'
 
@@ -868,27 +872,38 @@ app.get('/pedido/:token', async (c) => {
                 Guarde esta página nos favoritos: ela é o seu acesso aos arquivos. {pedido.email_enviado_em ? `Também mandamos o link para ${pedido.cliente_email}.` : ''}
               </p>
               <ul class="downloads">
-                {itens.map((i) => {
-                  const esgotou = i.limite_downloads != null && i.downloads >= i.limite_downloads
-                  return (
-                    <li>
-                      <div>
-                        <strong>{i.nome}</strong>
-                        <small>
-                          {i.arquivo_nome}
-                          {i.limite_downloads != null ? ` · ${Math.max(0, i.limite_downloads - i.downloads)} de ${i.limite_downloads} downloads restantes` : ''}
-                        </small>
-                      </div>
-                      {esgotou ? (
-                        <span class="nota">Limite atingido. Fale com a loja.</span>
-                      ) : (
-                        <a class="btn btn--pequeno" href={ir(base, `/pedido/${pedido!.token}/baixar/${i.id}`)} rel="nofollow" aria-label={`Baixar ${i.nome}`}>
-                          <Icone d={ICONES.baixar} />
-                          Baixar
-                        </a>
-                      )}
-                    </li>
-                  )
+                {itens.flatMap((i) => {
+                  const extras = kit.get(i.id) ?? []
+                  const restam = (feitos: number) => (i.limite_downloads != null ? ` · ${Math.max(0, i.limite_downloads - feitos)} de ${i.limite_downloads} downloads restantes` : '')
+                  const linha = (o: { titulo: string; nome: string | null; feitos: number; href: string }) => {
+                    const esgotou = i.limite_downloads != null && o.feitos >= i.limite_downloads
+                    return (
+                      <li>
+                        <div>
+                          <strong>{o.titulo}</strong>
+                          <small>
+                            {o.nome}
+                            {restam(o.feitos)}
+                          </small>
+                        </div>
+                        {esgotou ? (
+                          <span class="nota">Limite atingido. Fale com a loja.</span>
+                        ) : (
+                          <a class="btn btn--pequeno" href={o.href} rel="nofollow" aria-label={`Baixar ${o.nome ?? o.titulo}`}>
+                            <Icone d={ICONES.baixar} />
+                            Baixar
+                          </a>
+                        )}
+                      </li>
+                    )
+                  }
+                  const total = extras.length + 1
+                  return [
+                    linha({ titulo: total > 1 ? `${i.nome} · arquivo 1 de ${total}` : i.nome, nome: i.arquivo_nome, feitos: i.downloads, href: ir(base, `/pedido/${pedido!.token}/baixar/${i.id}`) }),
+                    ...extras.map((a, k) =>
+                      linha({ titulo: `${i.nome} · arquivo ${k + 2} de ${total}`, nome: a.arquivo_nome, feitos: a.baixados, href: ir(base, `/pedido/${pedido!.token}/baixar/${i.id}/${a.id}`) }),
+                    ),
+                  ]
                 })}
               </ul>
             </>
@@ -1008,6 +1023,10 @@ app.get('/pedido/:token/baixar/:item', async (c) => {
     await obj.body.cancel()
     return limiteAtingido(c)
   }
+  return respostaDeArquivo(obj, nome)
+})
+
+function respostaDeArquivo(obj: R2ObjectBody, nome: string | null) {
   const arquivo = (nome ?? 'arquivo').replace(/["\\\r\n]/g, '')
   return new Response(obj.body, {
     headers: {
@@ -1019,6 +1038,49 @@ app.get('/pedido/:token/baixar/:item', async (c) => {
       'X-Robots-Tag': 'noindex',
     },
   })
+}
+
+/** Os arquivos a mais de cada item comprado, com quantas vezes cada um já foi baixado. */
+async function extrasDosItens(env: Env, itens: PedidoItem[]): Promise<Map<string, (ArquivoExtra & { baixados: number })[]>> {
+  const m = new Map<string, (ArquivoExtra & { baixados: number })[]>()
+  const comProduto = itens.filter((i) => i.produto_id)
+  if (!comProduto.length) return m
+  const r = await env.DB.prepare(
+    `SELECT a.*, i.id AS item_id, COALESCE(d.downloads, 0) AS baixados
+       FROM pedido_itens i JOIN produto_arquivos a ON a.produto_id = i.produto_id
+       LEFT JOIN downloads_extras d ON d.item_id = i.id AND d.arquivo_id = a.id
+      WHERE i.id IN (${comProduto.map(() => '?').join(',')})
+      ORDER BY a.ordem, a.criado_em`,
+  )
+    .bind(...comProduto.map((i) => i.id))
+    .all<ArquivoExtra & { baixados: number; item_id: string }>()
+  for (const a of r.results) m.set(a.item_id, [...(m.get(a.item_id) ?? []), a])
+  return m
+}
+
+// Arquivo a mais de um kit. O limite de downloads vale para cada arquivo.
+app.get('/pedido/:token/baixar/:item/:arquivo', async (c) => {
+  const loja = c.get('loja')
+  const pedido = await pedidoPorToken(c.env, loja.id, c.req.param('token'))
+  if (!pedido || pedido.status !== 'pago') return naoEncontrado(c)
+  const item = await c.env.DB.prepare('SELECT * FROM pedido_itens WHERE id = ? AND pedido_id = ?').bind(c.req.param('item'), pedido.id).first<PedidoItem>()
+  if (!item?.produto_id) return naoEncontrado(c)
+  const a = await c.env.DB.prepare('SELECT * FROM produto_arquivos WHERE id = ? AND produto_id = ?').bind(c.req.param('arquivo'), item.produto_id).first<ArquivoExtra>()
+  if (!a) return naoEncontrado(c)
+  const obj = await c.env.ARQUIVOS.get(a.arquivo_key)
+  if (!obj) return telaMensagem(c, 'Arquivo indisponível', 'O arquivo não está disponível agora. Fale com a loja informando o número do pedido.', 404)
+  // Conta e confere o limite numa operação só, como no arquivo principal.
+  const conta = await c.env.DB.prepare(
+    `INSERT INTO downloads_extras (item_id, arquivo_id, downloads) VALUES (?1, ?2, 1)
+       ON CONFLICT (item_id, arquivo_id) DO UPDATE SET downloads = downloads + 1 WHERE ?3 IS NULL OR downloads < ?3`,
+  )
+    .bind(item.id, a.id, item.limite_downloads)
+    .run()
+  if (!conta.meta.changes) {
+    await obj.body.cancel()
+    return limiteAtingido(c)
+  }
+  return respostaDeArquivo(obj, a.arquivo_nome)
 })
 
 // ── meus pedidos (sem senha: o link vai para o e-mail) ─────────────────────

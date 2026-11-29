@@ -2,7 +2,7 @@ import type { AppPainel, Ctx } from './comum'
 import { tela } from './comum'
 import { AreaTexto, BarraAcoes, Botao, Busca, Campo, CampoArquivo, Cartao, Etiqueta, Icone, Marcador, Nota, Selecao, Vazio, avisar } from '../ui'
 import type { Aviso } from '../ui'
-import type { Categoria, Produto } from '../../tipos'
+import type { ArquivoExtra, Categoria, Produto } from '../../tipos'
 import { agora, campo, centavosDeTexto, centavosParaCampo, lista, plural, reais, slugificar, tamanhoArquivo } from '../../lib/formato'
 import { gerarId } from '../../lib/seguranca'
 import { apagar, arquivoDaLoja, arquivoEnviado, enviarArquivoDireto, guardarArquivo, guardarImagem } from '../../lib/arquivos'
@@ -172,6 +172,75 @@ export function SituacaoDoProduto({ produto }: { produto: Produto }) {
       descricao="Está pronto para vender, mas foi escondido da loja. Quem já comprou continua baixando."
       acao={acao('vender', 'Colocar à venda')}
     />
+  )
+}
+
+const MAX_EXTRAS = 30
+
+async function extrasDo(c: Ctx, produtoId: string): Promise<ArquivoExtra[]> {
+  const r = await c.env.DB.prepare('SELECT * FROM produto_arquivos WHERE produto_id = ? AND loja_id = ? ORDER BY ordem, criado_em')
+    .bind(produtoId, c.get('loja').id)
+    .all<ArquivoExtra>()
+  return r.results
+}
+
+/** Kit: arquivos a mais, fora do formulário principal (cada envio é um formulário). */
+function ArquivosDoKit({ produto, extras, limite, erro }: { produto: Produto; extras: ArquivoExtra[]; limite: Limite; erro?: string }) {
+  const total = (produto.arquivo_tamanho ?? 0) + extras.reduce((s, a) => s + (a.arquivo_tamanho ?? 0), 0)
+  return (
+    <Cartao
+      id="kit"
+      titulo="Mais arquivos (kit)"
+      descricao="Vende vários PDFs juntos? Mande os outros aqui. A cliente recebe todos no mesmo pedido, cada um com o seu botão de baixar."
+    >
+      {produto.arquivo_key ? (
+        <>
+          <ul class="lista-descontos">
+            <li>
+              <div class="lista-descontos__info">
+                <strong>1. {produto.arquivo_nome}</strong>
+                <small>{tamanhoArquivo(produto.arquivo_tamanho)} · arquivo principal (troque no formulário acima)</small>
+              </div>
+            </li>
+            {extras.map((a, i) => (
+              <li>
+                <div class="lista-descontos__info">
+                  <strong>
+                    {i + 2}. {a.arquivo_nome}
+                  </strong>
+                  <small>{tamanhoArquivo(a.arquivo_tamanho)}</small>
+                </div>
+                <form method="post" action={`/painel/produtos/${produto.id}/arquivos/${a.id}/remover`}>
+                  <Botao tipo="perigo" pequeno icone="lixeira" rotulo={`Tirar ${a.arquivo_nome} do kit`} confirmar={`Tirar “${a.arquivo_nome}” do kit? Quem já comprou deixa de ver este arquivo.`} confirmarCom="Tirar do kit" />
+                </form>
+              </li>
+            ))}
+          </ul>
+          {extras.length > 0 && <p class="campo__ajuda">{`${extras.length + 1} arquivos · ${tamanhoArquivo(total)} no total. Quem já comprou também recebe os arquivos novos.`}</p>}
+          {extras.length < MAX_EXTRAS && (
+            <form method="post" action={`/painel/produtos/${produto.id}/arquivos`} enctype="multipart/form-data" class="form" data-enviando="Enviando…" data-envio-direto="/painel/arquivos">
+              <CampoArquivo
+                rotulo="Adicionar arquivo ao kit"
+                nome="arquivo"
+                aceita=".pdf,.zip,.rar,.png,.jpg,.jpeg,.docx,.xlsx,.pptx,.mp3,.mp4,.epub"
+                direto
+                limite={limite}
+                erro={erro}
+                ajuda={`Um por vez, até ${mbTexto(limite.max)} cada.`}
+              />
+              <input type="hidden" name="arquivo_key" value="" />
+              <div>
+                <Botao tipo="secundario" icone="mais">
+                  Adicionar ao kit
+                </Botao>
+              </div>
+            </form>
+          )}
+        </>
+      ) : (
+        <Nota>Primeiro envie o arquivo principal no formulário acima e salve. Depois, os outros arquivos do kit entram aqui.</Nota>
+      )}
+    </Cartao>
   )
 }
 
@@ -544,6 +613,7 @@ export function rotasProdutos(app: AppPainel) {
       <>
         <SituacaoDoProduto produto={p} />
         <Formulario produto={p} v={valoresDe(p)} categorias={await categoriasDa(c)} erros={{}} limite={await limiteDeArquivo(c.env, c.get('loja'))} />
+        <ArquivosDoKit produto={p} extras={await extrasDo(c, p.id)} limite={await limiteDeArquivo(c.env, c.get('loja'))} />
         <ZonaDePerigo produto={p} />
       </>,
     )
@@ -560,6 +630,7 @@ export function rotasProdutos(app: AppPainel) {
         <>
           <SituacaoDoProduto produto={p} />
           <Formulario produto={p} v={r.v} categorias={await categoriasDa(c)} erros={r.erros} limite={await limiteDeArquivo(c.env, c.get('loja'))} />
+          <ArquivosDoKit produto={p} extras={await extrasDo(c, p.id)} limite={await limiteDeArquivo(c.env, c.get('loja'))} />
           <ZonaDePerigo produto={p} />
         </>,
       )
@@ -587,6 +658,69 @@ export function rotasProdutos(app: AppPainel) {
     return c.redirect(`/painel/produtos/${p.id}`)
   })
 
+  app.post('/produtos/:id/arquivos', async (c) => {
+    const p = await produtoDa(c, c.req.param('id'))
+    if (!p) return c.notFound()
+    const loja = c.get('loja')
+    const limite = await limiteDeArquivo(c.env, loja)
+    const extras = await extrasDo(c, p.id)
+    const voltar = `/painel/produtos/${p.id}#kit`
+    if (!p.arquivo_key) {
+      avisar(c, 'Envie primeiro o arquivo principal e salve o produto.', 'erro')
+      return c.redirect(voltar)
+    }
+    if (extras.length >= MAX_EXTRAS) {
+      avisar(c, `O kit pode ter até ${MAX_EXTRAS + 1} arquivos. Junte alguns num ZIP.`, 'erro')
+      return c.redirect(voltar)
+    }
+    const f = await c.req.parseBody()
+    let arquivo: { key: string; nome: string; tamanho: number } | null = null
+    try {
+      const direto = typeof f.arquivo_key === 'string' ? f.arquivo_key : ''
+      if (direto) {
+        arquivo = await arquivoDaLoja(c.env, loja.id, direto)
+        if (!arquivo) throw new Error('O envio do arquivo não terminou. Tente de novo.')
+        const erro = conferirTamanho(arquivo.tamanho, limite.max, limite.podeSubir)
+        if (erro) {
+          await apagar(c.env, arquivo.key)
+          throw new Error(erro)
+        }
+      } else {
+        const arq = arquivoEnviado(f.arquivo)
+        if (!arq) throw new Error('Escolha o arquivo para adicionar ao kit.')
+        arquivo = await guardarArquivo(c.env, loja.id, arq, limite)
+      }
+    } catch (e) {
+      avisar(c, (e as Error).message, 'erro')
+      return c.redirect(voltar)
+    }
+    const ordem = (extras.at(-1)?.ordem ?? 0) + 1
+    await c.env.DB.batch([
+      c.env.DB.prepare(
+        'INSERT INTO produto_arquivos (id, produto_id, loja_id, arquivo_key, arquivo_nome, arquivo_tamanho, ordem, criado_em) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+      ).bind(gerarId(), p.id, loja.id, arquivo.key, arquivo.nome, arquivo.tamanho, ordem, agora()),
+      c.env.DB.prepare('UPDATE produtos SET atualizado_em = ? WHERE id = ?').bind(agora(), p.id),
+    ])
+    avisar(c, `“${arquivo.nome}” entrou no kit.`)
+    return c.redirect(voltar)
+  })
+
+  app.post('/produtos/:id/arquivos/:arquivo/remover', async (c) => {
+    const p = await produtoDa(c, c.req.param('id'))
+    if (!p) return c.notFound()
+    const a = await c.env.DB.prepare('SELECT * FROM produto_arquivos WHERE id = ? AND produto_id = ? AND loja_id = ?')
+      .bind(c.req.param('arquivo'), p.id, c.get('loja').id)
+      .first<ArquivoExtra>()
+    if (a) {
+      await c.env.DB.prepare('DELETE FROM produto_arquivos WHERE id = ?').bind(a.id).run()
+      // Sem venda, o arquivo sai do armazenamento. Com venda, fica guardado (some só da tela).
+      const vendido = await c.env.DB.prepare('SELECT 1 FROM pedido_itens WHERE produto_id = ? LIMIT 1').bind(p.id).first()
+      if (!vendido) await apagar(c.env, a.arquivo_key)
+      avisar(c, `“${a.arquivo_nome}” saiu do kit.`)
+    }
+    return c.redirect(`/painel/produtos/${p.id}#kit`)
+  })
+
   app.post('/produtos/:id/excluir', async (c) => {
     const p = await produtoDa(c, c.req.param('id'))
     if (!p) return c.notFound()
@@ -596,8 +730,9 @@ export function rotasProdutos(app: AppPainel) {
       await c.env.DB.prepare('UPDATE produtos SET ativo = 0, destaque = 0, arquivado = 1, atualizado_em = ? WHERE id = ?').bind(agora(), p.id).run()
       avisar(c, 'Produto arquivado. Ele saiu da loja, e quem já comprou continua baixando.')
     } else {
+      const extras = await extrasDo(c, p.id)
       await c.env.DB.prepare('DELETE FROM produtos WHERE id = ?').bind(p.id).run()
-      await apagar(c.env, ...lista(p.imagens), p.arquivo_key)
+      await apagar(c.env, ...lista(p.imagens), p.arquivo_key, ...extras.map((a) => a.arquivo_key))
       avisar(c, 'Produto excluído.')
     }
     return c.redirect('/painel/produtos')
