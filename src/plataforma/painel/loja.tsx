@@ -228,6 +228,15 @@ export function rotasLoja(app: AppPainel) {
           <Marcador nome="aberta" marcado={!!l.aberta} rotulo="Loja aberta" ajuda="Desmarcada, a vitrine mostra “voltamos logo” e ninguém compra. Quem já comprou continua baixando." />
         </Cartao>
 
+        <Cartao titulo="E-mails automáticos">
+          <Marcador
+            nome="lembrete_pagamento"
+            marcado={!!l.lembrete_pagamento}
+            rotulo="Lembrar quem não terminou de pagar"
+            ajuda="Quem gerou o Pix ou o boleto e não pagou recebe um e-mail só, entre 1 e 24 horas depois, com o botão para pagar."
+          />
+        </Cartao>
+
         <Cartao titulo="Medição">
           <Campo rotulo="Google Analytics (opcional)" nome="ga4" valor={l.ga4} placeholder="G-XXXXXXXXXX" max={20} ajuda="O código de medição da sua conta do Google Analytics." />
         </Cartao>
@@ -250,7 +259,7 @@ export function rotasLoja(app: AppPainel) {
     const doc = soNumeros(campo(f.documento, 20))
     await c.env.DB.prepare(
       `UPDATE lojas SET whatsapp = ?, instagram = ?, email_contato = ?, responsavel = ?, documento = ?, cidade_uf = ?, sobre = ?, ga4 = ?,
-         aberta = ?, atualizada_em = ? WHERE id = ?`,
+         aberta = ?, lembrete_pagamento = ?, atualizada_em = ? WHERE id = ?`,
     )
       .bind(
         normalizarWhatsapp(campo(f.whatsapp, 30)),
@@ -262,6 +271,7 @@ export function rotasLoja(app: AppPainel) {
         campo(f.sobre, 4000),
         /^G-[A-Z0-9]{4,15}$/.test(ga4) ? ga4 : '',
         f.aberta ? 1 : 0,
+        f.lembrete_pagamento ? 1 : 0,
         agora(),
         l.id,
       )

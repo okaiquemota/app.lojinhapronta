@@ -36,7 +36,9 @@ na API do Mercado Pago com o token da loja. O aviso (webhook) e a volta do
 checkout só dizem "vá olhar". Pagamento a menos, aviso forjado e aviso repetido
 não liberam nada nem mandam e-mail duas vezes. Reembolso corta o download.
 Se o aviso se perder, a própria página do pedido pergunta ao Mercado Pago
-enquanto espera, e o cron diário confere os pendentes.
+enquanto espera, e o cron de hora em hora confere os pendentes. Quem gerou o
+Pix ou o boleto e não pagou recebe um lembrete por e-mail (um só, entre 1 e
+24 horas depois).
 
 **Plano.** A loja nasce com 7 dias de teste grátis (sem cartão). Assinando
 durante o teste, a 1ª cobrança só acontece quando ele acaba. Cartão recusado:
@@ -48,7 +50,7 @@ dias. Cancelou: fica no ar até o fim do mês pago. Venceu: a vitrine mostra
 
 | caminho | o quê |
 |---|---|
-| `src/index.tsx` | entrada: decide painel × vitrine pelo endereço; cron diário |
+| `src/index.tsx` | entrada: decide painel × vitrine pelo endereço; cron (de hora em hora; tarefas diárias às 6h UTC) |
 | `src/plataforma/` | apresentação com planos, cadastro, entrar, painel, `/admin` |
 | `src/loja/` | vitrine: início, categorias, produto, carrinho, pedido, páginas legais |
 | `src/lib/limites.ts` | tamanho máximo do arquivo à venda, por plano |

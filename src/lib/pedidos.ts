@@ -123,6 +123,7 @@ export async function criarPedido(
     cupom_id: calc.cupom?.id ?? null,
     cupom_codigo: calc.cupom?.codigo ?? null,
     so_pix: comPix && calc.linhas.some((l) => l.rotulo.endsWith('no Pix')) ? 1 : 0,
+    lembrete_enviado_em: null,
   }
 
   // Taxa da plataforma: só existe com conta conectada pelo botão (OAuth), que é

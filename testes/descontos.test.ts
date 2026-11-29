@@ -109,3 +109,11 @@ describe('repartir o total entre os itens', () => {
     assert.equal(p.reduce((s, x) => s + x, 0), 999)
   })
 })
+
+describe('lembrete de pagamento', async () => {
+  const { janelaDoLembrete } = await import('../src/lib/lembretes')
+  it('só pedidos entre 1 e 24 horas atrás', () => {
+    const agora = Date.parse('2026-12-01T12:00:00.000Z')
+    assert.deepEqual(janelaDoLembrete(agora), { de: '2026-11-30T12:00:00.000Z', ate: '2026-12-01T11:00:00.000Z' })
+  })
+})

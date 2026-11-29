@@ -97,6 +97,8 @@ export type Loja = {
   isenta: number                  // 1 = loja da casa: no ar sem mensalidade (migrations/0005)
   /** % de desconto para quem paga com Pix (0 = sem). */
   desconto_pix: number
+  /** 1 = manda o lembrete de Pix/boleto não pago (src/lib/lembretes.ts). */
+  lembrete_pagamento: number
   ultimo_pedido: number
   criada_em: string
   atualizada_em: string
@@ -158,6 +160,7 @@ export type Pedido = {
   cupom_id: string | null
   cupom_codigo: string | null
   so_pix: number
+  lembrete_enviado_em: string | null
 }
 
 export type PedidoItem = {
