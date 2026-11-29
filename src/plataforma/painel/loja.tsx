@@ -245,6 +245,15 @@ export function rotasLoja(app: AppPainel) {
 
         <Cartao titulo="Medição">
           <Campo rotulo="Google Analytics (opcional)" nome="ga4" valor={l.ga4} placeholder="G-XXXXXXXXXX" max={20} ajuda="O código de medição da sua conta do Google Analytics." />
+          <Campo
+            rotulo="Meta Pixel (opcional)"
+            nome="meta_pixel"
+            valor={l.meta_pixel}
+            placeholder="123456789012345"
+            max={20}
+            modo="numeric"
+            ajuda="O número do pixel no Gerenciador de Eventos da Meta. Mede visitas, carrinho e compras dos anúncios no Instagram e no Facebook."
+          />
         </Cartao>
         <BarraAcoes nota="Os dados entram nas páginas da loja assim que você salvar.">
           <Botao>Salvar dados</Botao>
@@ -264,7 +273,7 @@ export function rotasLoja(app: AppPainel) {
     const ga4 = campo(f.ga4, 20).toUpperCase()
     const doc = soNumeros(campo(f.documento, 20))
     await c.env.DB.prepare(
-      `UPDATE lojas SET whatsapp = ?, instagram = ?, email_contato = ?, responsavel = ?, documento = ?, cidade_uf = ?, sobre = ?, ga4 = ?,
+      `UPDATE lojas SET whatsapp = ?, instagram = ?, email_contato = ?, responsavel = ?, documento = ?, cidade_uf = ?, sobre = ?, ga4 = ?, meta_pixel = ?,
          aberta = ?, lembrete_pagamento = ?, pedir_avaliacao = ?, atualizada_em = ? WHERE id = ?`,
     )
       .bind(
@@ -276,6 +285,7 @@ export function rotasLoja(app: AppPainel) {
         campo(f.cidade_uf, 60),
         campo(f.sobre, 4000),
         /^G-[A-Z0-9]{4,15}$/.test(ga4) ? ga4 : '',
+        /^\d{10,20}$/.test(soNumeros(campo(f.meta_pixel, 30))) ? soNumeros(campo(f.meta_pixel, 30)) : '',
         f.aberta ? 1 : 0,
         f.lembrete_pagamento ? 1 : 0,
         f.pedir_avaliacao ? 1 : 0,

@@ -85,6 +85,8 @@ export type Loja = {
   documento: string
   cidade_uf: string
   ga4: string
+  /** Id do Meta Pixel (só números). Vazio = desligado. */
+  meta_pixel: string
   aberta: number
   plano_id: string | null
   teste_ate: string

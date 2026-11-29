@@ -14,9 +14,18 @@ export type Meta = {
   jsonld?: object
   /** Sem JS, recarrega a página sozinha a cada N segundos (pedido esperando o Pix). */
   atualizar?: number
+  /** Eventos de medição desta página (Google Analytics e Meta Pixel), disparados pelo loja.js. */
+  eventos?: EventoMedicao[]
   /** Item do menu aceso: '/', '/produtos', '/sobre', '/contato', '/meus-pedidos'. */
   secao?: string
 }
+
+/**
+ * Um evento de medição. `ga` e `meta` são os nomes padrão de cada um
+ * (view_item/ViewContent, begin_checkout/InitiateCheckout, purchase/Purchase).
+ * `unico` impede que recarregar a página conte a compra duas vezes.
+ */
+export type EventoMedicao = { ga: string; meta: string; valor: number; ids: string[]; itens?: { id: string; nome: string; preco: number }[]; unico?: string }
 
 /** Link interno da vitrine, respeitando o modo (subdomínio ou /loja/<slug>). */
 export const ir = (base: string, caminho: string) => (caminho === '/' ? base || '/' : `${base}${caminho}`)
@@ -70,6 +79,8 @@ export function Vitrine(
   const zap = loja.whatsapp ? linkWhatsapp(loja.whatsapp, `Oi! Vim pela loja ${loja.nome} e queria tirar uma dúvida.`) : ''
   const temSobre = loja.sobre.trim().length > 0
   const ga4 = loja.ga4 && /^G-[A-Z0-9]+$/.test(loja.ga4) ? loja.ga4 : null
+  const pixel = loja.meta_pixel && /^\d{10,20}$/.test(loja.meta_pixel) ? loja.meta_pixel : null
+  const eventos = (ga4 || pixel) && meta.eventos?.length ? JSON.stringify(meta.eventos) : undefined
   const menu = [
     { caminho: '/', texto: 'Início' },
     { caminho: '/produtos', texto: 'Produtos' },
@@ -109,7 +120,7 @@ export function Vitrine(
           {ga4 && <script async src={`https://www.googletagmanager.com/gtag/js?id=${ga4}`}></script>}
           <script src={urlEstatico('loja.js')} defer></script>
         </head>
-        <body data-ga4={ga4 ?? undefined}>
+        <body data-ga4={ga4 ?? undefined} data-pixel={pixel ?? undefined} data-eventos={eventos}>
           <a class="pular" href="#conteudo">
             Pular para o conteúdo
           </a>

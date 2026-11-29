@@ -413,6 +413,7 @@ app.get('/produto/:slug', async (c) => {
       descricao: p.resumo || resumir(p.descricao) || `${p.nome} — ${loja.nome}`,
       canonica: absoluta(c, `/produto/${p.slug}`),
       imagem: imagens[0] ? `${origem}${urlImagem(imagens[0])}` : undefined,
+      eventos: [{ ga: 'view_item', meta: 'ViewContent', valor: p.preco_centavos, ids: [p.id], itens: [{ id: p.id, nome: p.nome, preco: p.preco_centavos }] }],
       jsonld: {
         '@context': 'https://schema.org',
         '@type': 'Product',
@@ -820,7 +821,10 @@ function TelaCarrinho({
 app.get('/carrinho', async (c) => {
   const produtos = await produtosDoCarrinho(c)
   const [ok, contas] = await Promise.all([contaConectada(c.env, c.get('loja').id), contasDoCarrinho(c, produtos)])
-  return pagina(c, { titulo: 'Carrinho', indexar: false }, <TelaCarrinho c={c} produtos={produtos} contas={contas} pagamentosOk={!!ok} />)
+  const eventos = produtos.length
+    ? [{ ga: 'begin_checkout', meta: 'InitiateCheckout', valor: contas.normal.total, ids: produtos.map((p) => p.id), itens: produtos.map((p) => ({ id: p.id, nome: p.nome, preco: p.preco_centavos })) }]
+    : undefined
+  return pagina(c, { titulo: 'Carrinho', indexar: false, eventos }, <TelaCarrinho c={c} produtos={produtos} contas={contas} pagamentosOk={!!ok} />)
 })
 
 app.post('/carrinho/cupom', async (c) => {
@@ -917,7 +921,16 @@ app.get('/pedido/:token', async (c) => {
   }
 
   return c.html(
-    <Vitrine env={c.env} loja={loja} base={base} meta={{ titulo: `Pedido nº ${pedido.numero}`, indexar: false, atualizar: esperando && recente ? 8 : undefined }} carrinho={lerCarrinho(c).length}>
+    <Vitrine env={c.env} loja={loja} base={base} meta={{
+        titulo: `Pedido nº ${pedido.numero}`,
+        indexar: false,
+        atualizar: esperando && recente ? 8 : undefined,
+        // Compra paga há pouco: conta para o Analytics e o Pixel (uma vez, pelo nº do pedido).
+        eventos:
+          pedido.status === 'pago' && pedido.pago_em && Date.now() - Date.parse(pedido.pago_em) < 6 * 3_600_000
+            ? [{ ga: 'purchase', meta: 'Purchase', valor: pedido.total_centavos, ids: itens.map((i) => i.produto_id ?? i.id), itens: itens.map((i) => ({ id: i.produto_id ?? i.id, nome: i.nome, preco: i.preco_centavos })), unico: pedido.id }]
+            : undefined,
+      }} carrinho={lerCarrinho(c).length}>
       <Bloco>
         <div class="pedido" data-situacao={esperando && recente ? ir(base, `/pedido/${pedido.token}/situacao`) : undefined}>
           {pedido.status === 'pago' && (
