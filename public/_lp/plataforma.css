@@ -581,3 +581,58 @@ hr { border: 0; border-top: 1px solid var(--borda); margin: 0; }
 .texto-legal li { list-style: disc; }
 .texto-legal p, .texto-legal li { line-height: var(--lh-texto); }
 .texto-legal a { text-decoration: underline; }
+
+/* ── botão de ajuda (canto inferior direito do painel) ────────────────── */
+/* Fica abaixo do véu e do menu do celular (35 e 40) e acima da barra de salvar (20). */
+.ajuda { position: fixed; right: var(--e-6); bottom: var(--e-6); z-index: 30; }
+/* Tela com barra de salvar: o botão sobe para não cobrir o "Salvar". */
+.corpo-painel:has(.barra-acoes) .ajuda { bottom: calc(var(--e-6) + 4.5rem); }
+.ajuda__botao {
+  display: grid; place-items: center; width: 3.5rem; height: 3.5rem;
+  border-radius: var(--r-cheio); background: var(--marca); color: var(--sobre-acento);
+  box-shadow: var(--sombra-2); cursor: pointer; list-style: none; user-select: none;
+  transition: background-color var(--duracao) var(--curva), transform var(--duracao) var(--curva);
+}
+.ajuda__botao::-webkit-details-marker { display: none; }
+.ajuda__botao:hover { background: var(--marca-forte); transform: translateY(-1px); }
+.ajuda__botao .icone { grid-area: 1 / 1; width: 1.625rem; height: 1.625rem; stroke-width: 2; }
+.ajuda__botao .icone:nth-of-type(2), .ajuda[open] .ajuda__botao .icone:first-of-type { display: none; }
+.ajuda[open] .ajuda__botao .icone:nth-of-type(2) { display: block; }
+.ajuda[open] .ajuda__botao { background: var(--marca-forte); }
+
+.ajuda__painel {
+  position: absolute; right: 0; bottom: calc(100% + var(--e-3));
+  display: grid; gap: var(--e-3);
+  width: min(22rem, calc(100vw - 2 * var(--e-4)));
+  max-height: min(36rem, calc(100vh - 8rem)); max-height: min(36rem, calc(100dvh - 8rem)); overflow-y: auto;
+  padding: var(--e-5); background: var(--superficie);
+  border: 1px solid var(--borda); border-top: 4px solid var(--agua); border-radius: var(--r-4); box-shadow: var(--sombra-2);
+  animation: ajuda-abrir .18s var(--curva);
+}
+@keyframes ajuda-abrir { from { opacity: 0; transform: translateY(6px); } }
+.ajuda__topo { display: grid; gap: var(--e-1); }
+.ajuda__topo h2 { font-size: var(--t-5); }
+.ajuda__topo p { font-size: var(--t-3); color: var(--texto-2); }
+.botao--whats { background: var(--agua); color: var(--sobre-acento); }
+.botao--whats:hover { background: color-mix(in srgb, var(--agua) 85%, var(--texto)); }
+.ajuda__numero { margin-top: calc(-1 * var(--e-1)); font-size: var(--t-2); color: var(--texto-3); text-align: center; }
+.ajuda__perguntas { display: grid; padding-top: var(--e-3); border-top: 1px solid var(--borda); }
+.ajuda__perguntas details { border-bottom: 1px solid var(--borda); }
+.ajuda__perguntas details:last-child { border-bottom: 0; }
+.ajuda__perguntas summary {
+  display: flex; align-items: center; justify-content: space-between; gap: var(--e-2);
+  padding: var(--e-3) 0; cursor: pointer; list-style: none;
+  font-size: var(--t-3); font-weight: var(--peso-medio); color: var(--texto);
+}
+.ajuda__perguntas summary::-webkit-details-marker { display: none; }
+.ajuda__perguntas summary:hover { color: var(--marca); }
+.ajuda__perguntas summary .icone { width: 1rem; height: 1rem; color: var(--texto-3); transition: transform var(--duracao) var(--curva); }
+.ajuda__perguntas details[open] summary .icone { transform: rotate(90deg); color: var(--marca); }
+.ajuda__perguntas details p { padding: 0 0 var(--e-3); font-size: var(--t-3); color: var(--texto-2); }
+
+@media (max-width: 639px) {
+  .ajuda { right: var(--e-4); bottom: var(--e-4); }
+  .corpo-painel:has(.barra-acoes) .ajuda { bottom: calc(var(--e-4) + 4.5rem); }
+  .ajuda__botao { width: 3.25rem; height: 3.25rem; }
+}
+@media print { .ajuda { display: none; } }

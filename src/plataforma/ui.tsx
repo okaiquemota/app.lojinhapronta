@@ -373,6 +373,8 @@ const ICONES: Record<string, string> = {
   loja: 'M4 9l1.5-5h13L20 9M4 9h16M4 9v11h16V9M9 20v-6h6v6',
   email: 'M3 6h18v12H3zM3 7l9 6 9-6',
   atualizar: 'M20 11a8 8 0 1 0-2.3 5.7M20 5v6h-6',
+  ajuda: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3M12 17h.01',
+  conversa: 'M21 11.5a8.4 8.4 0 0 1-12.3 7.5L3 21l1.9-5.5A8.4 8.4 0 1 1 21 11.5z',
 }
 
 export function Icone({ nome }: { nome: string }) {
