@@ -15,7 +15,8 @@ import { TextoRico, resumir } from '../lib/texto'
 import { lojaPorDominio, lojaPorSlug, situacao, urlImagem } from '../lib/lojas'
 import { campo, dataHoraBR, emailValido, linkWhatsapp, lista, reais, tamanhoArquivo } from '../lib/formato'
 import { contaConectada } from '../lib/conta-mp'
-import { ErroVenda, criarPedido, itensDoPedido, pedidoPorToken, sincronizarPedido } from '../lib/pedidos'
+import { ErroVenda, contaDoCarrinho, criarPedido, descontosDoPedido, itensDoPedido, pedidoPorToken, sincronizarPedido } from '../lib/pedidos'
+import { codigoDeCupom, nomeDaPromocao, type Calculo } from '../lib/descontos'
 import { enviarEmail, escaparHtml, moldeEmail } from '../lib/email'
 import { registrarTentativa, tentativasRecentes } from '../lib/sessao'
 import { urlDaLoja } from '../lib/dominio'
@@ -43,6 +44,10 @@ app.use('*', async (c, next) => {
   }
   c.set('loja', loja)
   c.set('base', c.req.header('x-lp-base') ?? '')
+
+  // Link com cupom (…/?cupom=FUNDADORA): o cupom já fica guardado para o carrinho.
+  const cupomNoLink = c.req.method === 'GET' ? codigoDeCupom(c.req.query('cupom') ?? '') : ''
+  if (cupomNoLink) gravarCupom(c as C, cupomNoLink)
 
   // Fora do ar, a vitrine fecha — mas quem já pagou continua baixando.
   const s = situacao(loja)
@@ -128,6 +133,21 @@ function gravarCarrinho(c: C, ids: string[]) {
   setCookie(c, COOKIE_CARRINHO, ids.join('.'), {
     path: c.get('base') || '/',
     maxAge: 30 * 86400,
+    sameSite: 'Lax',
+    httpOnly: true,
+    secure: new URL(c.req.url).protocol === 'https:',
+  })
+}
+
+// Cupom digitado no carrinho (ou vindo de um link com ?cupom=).
+const COOKIE_CUPOM = 'lp_cupom'
+function lerCupom(c: C): string {
+  return codigoDeCupom(getCookie(c, COOKIE_CUPOM) ?? '')
+}
+function gravarCupom(c: C, codigo: string) {
+  setCookie(c, COOKIE_CUPOM, codigo, {
+    path: c.get('base') || '/',
+    maxAge: codigo ? 7 * 86400 : 0,
     sameSite: 'Lax',
     httpOnly: true,
     secure: new URL(c.req.url).protocol === 'https:',
@@ -430,6 +450,11 @@ app.get('/produto/:slug', async (c) => {
           <div class="compra">
             <h1>{p.nome}</h1>
             <Preco produto={p} grande />
+            {loja.desconto_pix > 0 && p.preco_centavos > 0 && vendeOnline && (
+              <p class="compra__pix">
+                ou <strong>{reais(Math.max(100, p.preco_centavos - Math.round((p.preco_centavos * loja.desconto_pix) / 100)))}</strong> no Pix ({loja.desconto_pix}% de desconto)
+              </p>
+            )}
             {p.resumo && <p class="compra__resumo">{p.resumo}</p>}
             {adicionado && (
               <AvisoLoja tipo="ok" papel="status">
@@ -532,10 +557,62 @@ async function produtosDoCarrinho(c: C): Promise<Produto[]> {
   return r.results
 }
 
-function TelaCarrinho({ c, produtos, erro, nome, email, pagamentosOk }: { c: C; produtos: Produto[]; erro?: string; nome?: string; email?: string; pagamentosOk: boolean }) {
+type Contas = { normal: Calculo & { codigoInexistente: boolean }; pix: (Calculo & { codigoInexistente: boolean }) | null }
+
+/** A conta do carrinho duas vezes quando a loja dá desconto no Pix: com e sem. */
+async function contasDoCarrinho(c: C, produtos: Produto[]): Promise<Contas> {
+  const loja = c.get('loja')
+  const precos = produtos.map((p) => p.preco_centavos)
+  const cupom = lerCupom(c)
+  const [normal, pix] = await Promise.all([
+    contaDoCarrinho(c.env, loja, precos, { cupom }),
+    loja.desconto_pix > 0 ? contaDoCarrinho(c.env, loja, precos, { cupom, comPix: true }) : null,
+  ])
+  return { normal, pix: pix && pix.total < normal.total ? pix : null }
+}
+
+function LinhasDaConta({ conta }: { conta: Calculo }) {
+  return (
+    <>
+      {conta.linhas.length > 0 && (
+        <p class="carrinho__linha">
+          <span>Subtotal</span>
+          <span>{reais(conta.subtotal)}</span>
+        </p>
+      )}
+      {conta.linhas.map((l) => (
+        <p class="carrinho__linha carrinho__linha--desconto">
+          <span>{l.rotulo}</span>
+          <span>−{reais(l.centavos)}</span>
+        </p>
+      ))}
+    </>
+  )
+}
+
+function TelaCarrinho({
+  c,
+  produtos,
+  contas,
+  erro,
+  erroCupom,
+  nome,
+  email,
+  pagamentosOk,
+}: {
+  c: C
+  produtos: Produto[]
+  contas: Contas
+  erro?: string
+  erroCupom?: string
+  nome?: string
+  email?: string
+  pagamentosOk: boolean
+}) {
   const base = c.get('base')
   const loja = c.get('loja')
-  const total = produtos.reduce((s, p) => s + p.preco_centavos, 0)
+  const conta = contas.normal
+  const total = conta.total
   if (!produtos.length) {
     return (
       <Bloco>
@@ -553,6 +630,8 @@ function TelaCarrinho({ c, produtos, erro, nome, email, pagamentosOk }: { c: C; 
     )
   }
   const podePagar = total === 0 || pagamentosOk
+  const cupomDigitado = lerCupom(c)
+  const avisoCupom = erroCupom ?? (conta.codigoInexistente ? `Não existe cupom ${cupomDigitado} nesta loja.` : conta.avisoCupom)
   return (
     <Bloco>
       <h1 class="titulo-pagina">Carrinho</h1>
@@ -578,10 +657,49 @@ function TelaCarrinho({ c, produtos, erro, nome, email, pagamentosOk }: { c: C; 
               </li>
             ))}
           </ul>
+          {conta.quase && (
+            <AvisoLoja tipo="info">
+              Falta {conta.quase.faltam === 1 ? '1 produto' : `${conta.quase.faltam} produtos`} para a promoção <strong>{nomeDaPromocao(conta.quase.promocao)}</strong>.{' '}
+              <a href={ir(base, '/produtos')}>Ver produtos</a>
+            </AvisoLoja>
+          )}
+          <LinhasDaConta conta={conta} />
           <p class="carrinho__total">
             <span>Total</span>
             <strong>{total === 0 ? 'Grátis' : reais(total)}</strong>
           </p>
+          {contas.pix && (
+            <p class="carrinho__pix">
+              ou <strong>{reais(contas.pix.total)}</strong> pagando com Pix ({loja.desconto_pix}% de desconto)
+            </p>
+          )}
+          {conta.subtotal > 0 && (
+            <form method="post" action={ir(base, '/carrinho/cupom')} class="cupom">
+              {cupomDigitado && !avisoCupom && conta.cupom ? (
+                <p class="cupom__aplicado">
+                  <span>
+                    Cupom <strong>{conta.cupom.codigo}</strong> aplicado
+                  </span>
+                  <button name="remover" value="1" class="link-simples">
+                    Tirar cupom
+                  </button>
+                </p>
+              ) : (
+                <>
+                  <label for="cupom">Cupom de desconto</label>
+                  <div class="cupom__linha">
+                    <input id="cupom" name="cupom" value={erroCupom ? '' : cupomDigitado} maxlength={30} autocomplete="off" autocapitalize="characters" spellcheck={false} />
+                    <button class="btn btn--secundario btn--pequeno">Aplicar</button>
+                  </div>
+                  {avisoCupom && (
+                    <p class="cupom__erro" role="alert">
+                      {avisoCupom}
+                    </p>
+                  )}
+                </>
+              )}
+            </form>
+          )}
         </div>
 
         <div class="carrinho__finalizar">
@@ -606,8 +724,19 @@ function TelaCarrinho({ c, produtos, erro, nome, email, pagamentosOk }: { c: C; 
                 <input name="email2" type="email" required maxlength={200} autocomplete="off" autocapitalize="none" spellcheck={false} />
               </label>
               <p class="nota">O link dos arquivos chega neste e-mail. Confira com atenção.</p>
-              <button class="btn btn--comprar">{total === 0 ? 'Receber meus arquivos' : 'Ir para o pagamento'}</button>
-              {total > 0 && <p class="nota centro">Você paga no ambiente seguro do Mercado Pago: Pix, cartão ou boleto.</p>}
+              {total > 0 && contas.pix ? (
+                <>
+                  <button class="btn btn--comprar" name="pagar" value="pix">
+                    Pagar com Pix · {reais(contas.pix.total)}
+                  </button>
+                  <button class="btn btn--secundario btn--largo" name="pagar" value="outros">
+                    Cartão ou boleto · {reais(total)}
+                  </button>
+                </>
+              ) : (
+                <button class="btn btn--comprar">{total === 0 ? 'Receber meus arquivos' : 'Ir para o pagamento'}</button>
+              )}
+              {total > 0 && <p class="nota centro">Você paga no ambiente seguro do Mercado Pago{contas.pix ? '.' : ': Pix, cartão ou boleto.'}</p>}
               <p class="nota centro">
                 Ao continuar, você concorda com os <a href={ir(base, '/termos-de-uso')}>termos de uso</a>.
               </p>
@@ -639,8 +768,39 @@ function TelaCarrinho({ c, produtos, erro, nome, email, pagamentosOk }: { c: C; 
 
 app.get('/carrinho', async (c) => {
   const produtos = await produtosDoCarrinho(c)
-  const ok = !!(await contaConectada(c.env, c.get('loja').id))
-  return pagina(c, { titulo: 'Carrinho', indexar: false }, <TelaCarrinho c={c} produtos={produtos} pagamentosOk={ok} />)
+  const [ok, contas] = await Promise.all([contaConectada(c.env, c.get('loja').id), contasDoCarrinho(c, produtos)])
+  return pagina(c, { titulo: 'Carrinho', indexar: false }, <TelaCarrinho c={c} produtos={produtos} contas={contas} pagamentosOk={!!ok} />)
+})
+
+app.post('/carrinho/cupom', async (c) => {
+  const f = await c.req.parseBody()
+  const base = c.get('base')
+  if (f.remover) {
+    gravarCupom(c, '')
+    return c.redirect(ir(base, '/carrinho'))
+  }
+  const codigo = codigoDeCupom(String(f.cupom ?? ''))
+  if (!codigo) {
+    gravarCupom(c, '')
+    return c.redirect(ir(base, '/carrinho'))
+  }
+  // Cupom que não existe não fica guardado: a tela diz na hora e o campo volta vazio.
+  const existe = await c.env.DB.prepare('SELECT 1 FROM cupons WHERE loja_id = ? AND codigo = ?').bind(c.get('loja').id, codigo).first()
+  if (!existe) {
+    const chave = `cupom:${c.get('loja').id}:${c.req.header('cf-connecting-ip') ?? ''}`
+    await registrarTentativa(c.env, chave)
+    const produtos = await produtosDoCarrinho(c)
+    const [ok, contas] = await Promise.all([contaConectada(c.env, c.get('loja').id), contasDoCarrinho(c, produtos)])
+    const muitas = (await tentativasRecentes(c.env, chave)) > 20
+    return pagina(
+      c,
+      { titulo: 'Carrinho', indexar: false },
+      <TelaCarrinho c={c} produtos={produtos} contas={contas} pagamentosOk={!!ok} erroCupom={muitas ? 'Muitas tentativas. Espere um pouco e tente de novo.' : `Não existe cupom ${codigo} nesta loja.`} />,
+      422,
+    )
+  }
+  gravarCupom(c, codigo)
+  return c.redirect(ir(base, '/carrinho'))
 })
 
 app.post('/finalizar', async (c) => {
@@ -649,16 +809,21 @@ app.post('/finalizar', async (c) => {
   const email = campo(f.email, 200).toLowerCase()
   const email2 = campo(f.email2, 200).toLowerCase()
   const produtos = await produtosDoCarrinho(c)
-  const ok = !!(await contaConectada(c.env, c.get('loja').id))
-  const refazer = (erro: string) => pagina(c, { titulo: 'Carrinho', indexar: false }, <TelaCarrinho c={c} produtos={produtos} erro={erro} nome={nome} email={email} pagamentosOk={ok} />, 422)
+  const [ok, contas] = await Promise.all([contaConectada(c.env, c.get('loja').id), contasDoCarrinho(c, produtos)])
+  const refazer = (erro: string) =>
+    pagina(c, { titulo: 'Carrinho', indexar: false }, <TelaCarrinho c={c} produtos={produtos} contas={contas} erro={erro} nome={nome} email={email} pagamentosOk={!!ok} />, 422)
 
   if (nome.length < 2) return refazer('Escreva seu nome.')
   if (!emailValido(email)) return refazer('Esse e-mail parece errado.')
   if (email !== email2) return refazer('Os dois e-mails não são iguais. É por ele que os arquivos chegam.')
 
   try {
-    const { destino } = await criarPedido(c.env, c.get('loja'), produtos.map((p) => p.id), { nome, email }, origemVitrine(c))
+    const { destino } = await criarPedido(c.env, c.get('loja'), produtos.map((p) => p.id), { nome, email }, origemVitrine(c), {
+      cupom: lerCupom(c),
+      comPix: f.pagar === 'pix',
+    })
     gravarCarrinho(c, [])
+    gravarCupom(c, '')
     return c.redirect(destino)
   } catch (e) {
     if (e instanceof ErroVenda) return refazer(e.message)
@@ -771,6 +936,12 @@ app.get('/pedido/:token', async (c) => {
             <dd>nº {pedido.numero}</dd>
             <dt>Data</dt>
             <dd>{dataHoraBR(pedido.criado_em)}</dd>
+            {descontosDoPedido(pedido).map((l) => (
+                <>
+                  <dt>{l.rotulo}</dt>
+                  <dd>−{reais(l.centavos)}</dd>
+                </>
+              ))}
             <dt>Total</dt>
             <dd>{pedido.total_centavos === 0 ? 'Grátis' : reais(pedido.total_centavos)}</dd>
           </dl>

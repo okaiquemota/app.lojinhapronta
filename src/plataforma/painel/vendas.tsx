@@ -4,7 +4,7 @@ import { Abas, Botao, Busca, Cartao, Icone, Vazio, avisar } from '../ui'
 import { EtiquetaStatus, TabelaPedidos } from './inicio'
 import type { Pedido } from '../../tipos'
 import { dataHoraBR, reais } from '../../lib/formato'
-import { enviarEmailsDoPedido, itensDoPedido, sincronizarPedido } from '../../lib/pedidos'
+import { descontosDoPedido, enviarEmailsDoPedido, itensDoPedido, sincronizarPedido } from '../../lib/pedidos'
 import { urlDaLoja } from '../../lib/dominio'
 
 const METODO: Record<string, string> = { pix: 'Pix', cartao: 'Cartão', boleto: 'Boleto', gratis: 'Grátis' }
@@ -100,6 +100,12 @@ export function rotasVendas(app: AppPainel) {
                   </small>
                 </span>
                 <span>{reais(i.preco_centavos)}</span>
+              </li>
+            ))}
+            {descontosDoPedido(p).map((l) => (
+              <li class="texto-suave">
+                <span>{l.rotulo}</span>
+                <span>−{reais(l.centavos)}</span>
               </li>
             ))}
             <li class="itens-pedido__total">

@@ -263,6 +263,22 @@ p { margin: 0; }
 }
 .carrinho__total { display: flex; justify-content: space-between; align-items: baseline; padding-top: var(--e-4); font-size: var(--t-5); }
 .carrinho__total strong { font-variant-numeric: tabular-nums; }
+.carrinho__linha { display: flex; justify-content: space-between; gap: var(--e-3); padding-top: var(--e-2); font-size: var(--t-3); color: var(--texto-2); font-variant-numeric: tabular-nums; }
+.carrinho__linha--desconto { color: var(--ok); }
+.carrinho__pix, .compra__pix { font-size: var(--t-3); color: var(--texto-2); }
+.carrinho__pix { text-align: right; padding-top: var(--e-1); }
+.carrinho > div > .aviso { margin-top: var(--e-4); }
+.cupom { display: grid; gap: var(--e-2); margin-top: var(--e-5); padding-top: var(--e-4); border-top: 1px solid var(--borda); }
+.cupom label { font-size: var(--t-3); font-weight: var(--peso-medio); }
+.cupom__linha { display: flex; gap: var(--e-2); }
+.cupom__linha input {
+  flex: 1; min-width: 0; height: var(--controle, 2.75rem); padding: 0 var(--e-3);
+  border: 1px solid var(--borda-forte); border-radius: var(--r-2); background: var(--superficie);
+  font: inherit; text-transform: uppercase;
+}
+.cupom__erro { font-size: var(--t-3); color: var(--erro); }
+.cupom__aplicado { display: flex; justify-content: space-between; align-items: center; gap: var(--e-3); font-size: var(--t-3); color: var(--ok); }
+.cupom__aplicado button { background: none; border: 0; padding: 0; cursor: pointer; color: var(--texto-2); text-decoration: underline; }
 @media (min-width: 820px) { .carrinho__finalizar { position: sticky; top: 7.5rem; } }
 
 .formulario { display: grid; gap: var(--e-4); padding: clamp(var(--e-5), 3vw, var(--e-6)); border: 1px solid var(--borda); border-radius: var(--r-4); background: var(--superficie); }

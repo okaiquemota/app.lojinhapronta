@@ -577,3 +577,14 @@ hr { border: 0; border-top: 1px solid var(--borda); margin: 0; }
 .texto-legal li { list-style: disc; }
 .texto-legal p, .texto-legal li { line-height: var(--lh-texto); }
 .texto-legal a { text-decoration: underline; }
+
+/* descontos, clientes, avaliações: lista com informação à esquerda e ações à direita */
+.lista-descontos { list-style: none; margin: 0; padding: 0; }
+.lista-descontos > li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--e-3); padding: var(--e-4) 0; border-bottom: 1px solid var(--borda); }
+.lista-descontos > li:first-child { padding-top: 0; }
+.lista-descontos > li:last-child { border-bottom: 0; }
+.lista-descontos__info { display: grid; gap: var(--e-1); min-width: 0; flex: 1 1 16rem; }
+.lista-descontos__info strong { display: flex; flex-wrap: wrap; align-items: center; gap: var(--e-2); font-weight: var(--peso-forte); overflow-wrap: anywhere; }
+.lista-descontos__info small { color: var(--texto-3); font-size: var(--t-2); }
+.lista-descontos__info p { color: var(--texto-2); font-size: var(--t-3); overflow-wrap: anywhere; }
+.subtitulo-cartao { font-size: var(--t-4); font-weight: var(--peso-forte); }

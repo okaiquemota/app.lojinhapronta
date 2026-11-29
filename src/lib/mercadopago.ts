@@ -72,6 +72,7 @@ export function criarPreferencia(
     statement_descriptor?: string
     marketplace_fee?: number
     metadata?: Record<string, string>
+    payment_methods?: { excluded_payment_types: { id: string }[] }
   },
 ): Promise<Preferencia> {
   return chamar<Preferencia>(token, 'POST', '/checkout/preferences', dados)

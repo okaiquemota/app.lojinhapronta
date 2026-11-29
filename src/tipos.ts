@@ -95,6 +95,8 @@ export type Loja = {
   assinatura_cancelada: number
   assinatura_atrasada_desde: string | null
   isenta: number                  // 1 = loja da casa: no ar sem mensalidade (migrations/0005)
+  /** % de desconto para quem paga com Pix (0 = sem). */
+  desconto_pix: number
   ultimo_pedido: number
   criada_em: string
   atualizada_em: string
@@ -148,6 +150,14 @@ export type Pedido = {
   pago_em: string | null
   verificado_em: string | null
   email_enviado_em: string | null
+  /** Antes dos descontos. NULL em pedido antigo (igual ao total). */
+  subtotal_centavos: number | null
+  desconto_centavos: number
+  /** JSON: [{rotulo, centavos}] */
+  descontos: string
+  cupom_id: string | null
+  cupom_codigo: string | null
+  so_pix: number
 }
 
 export type PedidoItem = {
