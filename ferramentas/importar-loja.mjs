@@ -22,6 +22,10 @@
  *
  * Produtos parceiros (link da Kiwify, sem arquivo) não entram: a plataforma
  * não vende produto sem arquivo.
+ *
+ * Também grava os endereços do site antigo (tabela redirecionamentos), para o
+ * link velho do Google e do WhatsApp levar à página nova: produto próprio vai
+ * para o produto, parceiro e categoria sem produto vão para /produtos.
  */
 import { execFileSync } from 'node:child_process'
 import { createHash, randomUUID } from 'node:crypto'
@@ -97,6 +101,46 @@ export function resumoPlataforma(p) {
   return r.slice(0, 200)
 }
 
+/** Mesma regra de src/lib/redirecionamentos.ts (o teste confere que batem). */
+const RASTREIO = /^(utm_.+|fbclid|gclid|igshid|mc_cid|mc_eid|_ga|srsltid)$/i
+export function chaveRedirecionamento(caminho, consulta = '') {
+  const pares = [...new URLSearchParams(consulta)].filter(([k]) => !RASTREIO.test(k)).sort(([a], [b]) => a.localeCompare(b))
+  const q = new URLSearchParams(pares).toString()
+  const c = caminho.replace(/\/index\.html$/i, '/') || '/'
+  return q ? `${c}?${q}` : c
+}
+
+/** Endereço do produto no site antigo (criarSlug do script.js da Kiwi). */
+export function slugAntigo(p) {
+  return String(p.slug || `${p.nome}-${p.subtitulo}`)
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+}
+
+/**
+ * Pares [endereço antigo, endereço novo] do site da fábrica.
+ * `proprios`: produtos importados ({ id, site }); `parceiros`: os do produtos.js;
+ * `categorias`: chave → nome, do produtos.js.
+ */
+export function redirecionamentosAntigos({ proprios, parceiros, categorias }) {
+  const pares = new Map([
+    ['/produtos/', '/produtos'],
+    ['/duvidas/', '/contato'],
+    ['/termos-de-uso/', '/termos-de-uso'],
+    ['/pedido/', '/meus-pedidos'],
+  ])
+  const comProduto = new Set(proprios.map((p) => p.site.categoria))
+  for (const chave of new Set([...Object.keys(categorias), ...comProduto])) {
+    pares.set(chaveRedirecionamento('/produtos/', `cat=${chave}`), comProduto.has(chave) ? `/categoria/${slugCategoria(chave)}` : '/produtos')
+  }
+  for (const p of parceiros) pares.set(chaveRedirecionamento('/produtos/', `produto=${slugAntigo(p)}`), '/produtos')
+  for (const p of proprios) pares.set(chaveRedirecionamento('/produtos/', `produto=${slugAntigo(p.site)}`), `/produto/${p.id}`)
+  return [...pares]
+}
+
 const hash = (buf) => createHash('sha256').update(buf).digest('hex').slice(0, 16)
 
 /** Nome da imagem no formato de UUID: é o único que a vitrine serve (servirImagem). */
@@ -124,19 +168,21 @@ function consultar(modo, comando) {
 
 // ───────────────────────────────────────────── principal
 
-function lerCategorias(origem) {
+/** Catálogo do site antigo (produtos.js): categorias e produtos parceiros. */
+function lerSiteAntigo(origem) {
   const arq = path.join(origem, 'produtos.js')
-  if (!existsSync(arq)) return {}
+  if (!existsSync(arq)) return { categorias: {}, parceiros: [] }
   const ctx = { window: {} }
   vm.runInNewContext(readFileSync(arq, 'utf8'), ctx)
-  return ctx.window.categoriasLojadoKiwi || {}
+  return { categorias: ctx.window.categoriasLojadoKiwi || {}, parceiros: ctx.window.produtosLojadoKiwi || [] }
 }
 
 async function main() {
   const a = argumentos(process.argv.slice(2))
   const origem = path.resolve(a.origem)
   const catalogo = JSON.parse(readFileSync(path.join(origem, 'fabrica', 'catalogo.json'), 'utf8'))
-  const nomesCategorias = lerCategorias(origem)
+  const antigo = lerSiteAntigo(origem)
+  const nomesCategorias = antigo.categorias
 
   const [loja] = consultar(a.modo, `SELECT id FROM lojas WHERE slug = ${sql(a.loja)}`)
   if (!loja) throw new Error(`Loja "${a.loja}" não existe ${a.modo === '--local' ? 'no banco local' : 'em produção'}. Crie pelo cadastro antes.`)
@@ -225,7 +271,19 @@ async function main() {
       `INSERT INTO categorias (id, loja_id, nome, slug, ordem) VALUES (${sql(randomUUID())}, ${sql(lojaId)}, ${sql(nome)}, ${sql(slug)}, ${i + 1})` +
       ` ON CONFLICT (loja_id, slug) DO UPDATE SET nome = excluded.nome;`,
   )
-  const script = [...cats, ...comandos].join('\n') + '\n'
+  // Endereços do site antigo: só com o catálogo inteiro, para nenhum produto
+  // próprio cair em /produtos por não estar nesta rodada.
+  const redirs = a.so
+    ? []
+    : redirecionamentosAntigos({
+        proprios: ids.filter((id) => catalogo.produtos[id].arquivos?.length).map((id) => ({ id, site: catalogo.produtos[id].site })),
+        parceiros: antigo.parceiros,
+        categorias: nomesCategorias,
+      }).map(
+        ([de, para]) =>
+          `INSERT INTO redirecionamentos (loja_id, de, para) VALUES (${sql(lojaId)}, ${sql(de)}, ${sql(para)}) ON CONFLICT (loja_id, de) DO UPDATE SET para = excluded.para;`,
+      )
+  const script = [...cats, ...comandos, ...redirs].join('\n') + '\n'
 
   if (a.simular) {
     console.log(`\nEnviaria ${envios.length} arquivos para o R2:`)
@@ -242,7 +300,7 @@ async function main() {
   const arqSql = path.join(temp, 'importar.sql')
   writeFileSync(arqSql, script)
   wrangler(['d1', 'execute', 'DB', a.modo, '--file', arqSql, '--yes'])
-  console.log(`\nPronto: ${comandos.length} produto(s) na loja "${a.loja}".`)
+  console.log(`\nPronto: ${comandos.length} produto(s) e ${redirs.length} endereço(s) antigo(s) na loja "${a.loja}".`)
 }
 
 // Só roda quando chamado direto (os testes importam as conversões, empacotadas).

@@ -387,6 +387,13 @@ lá, com `--remote` ele é baixado do cofre antigo (`lojadokiwi-produtos`).
 `--so <id>` importa um produto só, e `--local` grava no banco do `npm run dev`.
 Produtos parceiros (link da Kiwify, sem arquivo) ficam de fora.
 
+Rodando com o catálogo inteiro (sem `--so`), o script também grava os
+endereços do site antigo na tabela `redirecionamentos`: `/produtos/?produto=…`
+vai para o produto novo (ou para `/produtos`, se era parceiro),
+`/produtos/?cat=…` para a categoria, `/duvidas/` para `/contato` e `/pedido/`
+para `/meus-pedidos`. A vitrine só consulta essa tabela quando nenhuma página
+atende o endereço, e ignora `fbclid`, `utm_*` e afins.
+
 ## Próximos passos
 
 - **Atualizar a landing** (lojinhapronta.com.br), que ainda vende o serviço
