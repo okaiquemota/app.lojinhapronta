@@ -7,7 +7,7 @@ import assert from 'node:assert/strict'
 import { centavosDeTexto, centavosParaCampo, emailValido, normalizarWhatsapp, reais, slugificar, tamanhoArquivo, whatsappVisivel } from '../src/lib/formato'
 import { enderecoVisivel, nomeDoRegistro, normalizarDominio, resolverHost, slugDoNome, slugValido, urlDaLoja } from '../src/lib/dominio'
 import { consultarHostname, criarHostname, hostnameAtivo, usarCloudflareDeTeste } from '../src/lib/cloudflare'
-import { situacao, situacaoDaAssinatura } from '../src/lib/lojas'
+import { podeTerDominio, situacao, situacaoDaAssinatura } from '../src/lib/lojas'
 import { abrirAssinado, assinar, cifrar, conferirSenha, decifrar, hashSenha } from '../src/lib/seguranca'
 import { resumir } from '../src/lib/texto'
 import { escaparHtml, moldeEmail } from '../src/lib/email'
@@ -255,5 +255,21 @@ describe('domínio próprio', () => {
     assert.ok(!hostnameAtivo({ id: 'x', hostname: 'a', status: 'active', ssl: { status: 'pending_validation' } }))
     assert.ok(!hostnameAtivo({ id: 'x', hostname: 'a', status: 'pending', ssl: { status: 'active' } }))
     assert.ok(!hostnameAtivo(null))
+  })
+})
+
+describe('quem pode ter domínio próprio', () => {
+  const comPlanos = {
+    ...env,
+    DB: {
+      prepare: () => ({ bind: (id: string) => ({ first: async () => ({ id, dominio_proprio: id === 'profissional' ? 1 : 0 }) }) }),
+    },
+  } as unknown as Env
+
+  it('só assinante pagante do plano que dá direito', async () => {
+    assert.equal(await podeTerDominio(comPlanos, loja({ teste_ate: daqui(5), plano_id: 'profissional' })), false)
+    assert.equal(await podeTerDominio(comPlanos, loja({ assinatura_status: 'active', plano_id: 'profissional' })), true)
+    assert.equal(await podeTerDominio(comPlanos, loja({ assinatura_status: 'active', plano_id: 'essencial' })), false)
+    assert.equal(await podeTerDominio(comPlanos, loja({ assinatura_status: 'canceled', plano_id: 'profissional' })), false)
   })
 })

@@ -298,7 +298,8 @@ US$ 0,10 por domínio por mês. Configuração, uma vez só:
 
 Sem os dois segredos, a tela do painel mostra "em breve". Um cron diário
 confere os domínios pendentes e desliga o de quem saiu do plano Profissional
-(coluna `planos.dominio_proprio`).
+(coluna `planos.dominio_proprio`) ou ficou com a assinatura vencida. No teste
+grátis não há domínio próprio.
 
 ### Plano do Cloudflare
 

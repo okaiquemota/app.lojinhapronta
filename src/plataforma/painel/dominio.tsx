@@ -129,8 +129,8 @@ export function rotasDominio(app: AppPainel) {
       conteudo = <Instrucoes env={env} loja={l} motivo={motivo} />
     } else if (!pode) {
       conteudo = (
-        <Cartao titulo="Disponível no plano Profissional">
-          <p>Com o domínio próprio, sua loja abre em um endereço só seu, como www.sualoja.com.br.</p>
+        <Cartao titulo="Disponível para assinantes do plano Profissional">
+          <p>Com o domínio próprio, sua loja abre em um endereço só seu, como www.sualoja.com.br. Ele fica liberado assim que a assinatura do plano Profissional estiver ativa (não vale no teste grátis).</p>
           <div>
             <Botao href="/painel/plano">Ver planos</Botao>
           </div>
@@ -167,7 +167,7 @@ export function rotasDominio(app: AppPainel) {
     const l = c.get('loja')
     if (!cloudflarePronta(c.env)) return c.redirect('/painel/dominio')
     if (!(await podeTerDominio(c.env, l))) {
-      avisar(c, 'O domínio próprio faz parte do plano Profissional.', 'erro')
+      avisar(c, 'O domínio próprio é para assinantes do plano Profissional (não vale no teste grátis).', 'erro')
       return c.redirect('/painel/dominio')
     }
     const n = normalizarDominio(campo((await c.req.parseBody()).dominio, 300), c.env)
