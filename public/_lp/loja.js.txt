@@ -76,6 +76,45 @@ addEventListener('pageshow', (e) => {
   window.gtag('config', id)
 })()
 
+// Fileiras de produtos: as setas rolam uma "página" por vez e só aparecem
+// quando há o que rolar. (Sem JS, a fileira rola com o dedo ou o trackpad.)
+;(() => {
+  document.querySelectorAll('[data-setas]').forEach((setas) => {
+    const trilho = document.getElementById(setas.dataset.setas)
+    if (!trilho) return
+    const [voltar, avancar] = setas.querySelectorAll('[data-seta]')
+    const atualizar = () => {
+      const sobra = trilho.scrollWidth - trilho.clientWidth
+      setas.hidden = sobra < 4
+      voltar.disabled = trilho.scrollLeft < 4
+      avancar.disabled = trilho.scrollLeft > sobra - 4
+    }
+    setas.addEventListener('click', (e) => {
+      const b = e.target.closest('[data-seta]')
+      if (!b) return
+      trilho.scrollBy({ left: Number(b.dataset.seta) * trilho.clientWidth * 0.9 })
+    })
+    trilho.addEventListener('scroll', atualizar, { passive: true })
+    addEventListener('resize', atualizar)
+    atualizar()
+  })
+})()
+
+// Menu de categorias: abre ao passar o mouse no computador e fecha ao clicar
+// fora ou apertar Esc.
+;(() => {
+  const menus = document.querySelectorAll('[data-menu]')
+  if (!menus.length) return
+  const comMouse = matchMedia('(hover: hover) and (min-width: 640px)')
+  menus.forEach((d) => {
+    const item = d.parentElement
+    item.addEventListener('mouseenter', () => comMouse.matches && (d.open = true))
+    item.addEventListener('mouseleave', () => comMouse.matches && (d.open = false))
+  })
+  document.addEventListener('click', (e) => menus.forEach((d) => d.open && !d.contains(e.target) && (d.open = false)))
+  document.addEventListener('keydown', (e) => e.key === 'Escape' && menus.forEach((d) => (d.open = false)))
+})()
+
 // Meta Pixel (Instagram e Facebook), quando a lojista liga. É o código padrão da
 // Meta, sem script dentro da página.
 ;(() => {

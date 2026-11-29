@@ -131,6 +131,9 @@ vai na frente de cada folha de estilo. Regras da casa:
 - serifado (Fraunces) só nos títulos da apresentação; o resto é Inter
 - sombra só no que flutua (diálogo, barra de salvar, menu aberto)
 - na vitrine, toda cor vem de `--marca` e `--destaque`, que a lojista escolhe
+- a vitrine segue o desenho da Loja do Kiwi de antes: fundo cinza quente, cada
+  parte num bloco branco, fileiras de produtos que rolam para o lado, categorias
+  em bolinha e cartão com preço em cima e "Download na hora"
 
 A versão dos arquivos de `/_lp/` é calculada pelo conteúdo: não há número
 para trocar à mão a cada mudança.

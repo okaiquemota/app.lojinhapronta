@@ -51,6 +51,13 @@ const ICONES = {
   ok: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM8 12l3 3 5-6',
   email: 'M3 6h18v12H3zM3 7l9 6 9-6',
   externo: 'M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5',
+  pessoa: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21a8 8 0 0 1 16 0',
+  abaixo: 'M6 9l6 6 6-6',
+  anterior: 'M15 18l-6-6 6-6',
+  carrinho: 'M3 4h2l2.4 11.2a1 1 0 0 0 1 .8h9.2a1 1 0 0 0 1-.8L20 8H6.2M10 20h.01M17 20h.01',
+  categoria: 'M4 5h6v6H4zM14 5h6v6h-6zM4 15h6v6H4zM14 15h6v6h-6z',
+  impressora: 'M7 9V4h10v5M7 17H5a1 1 0 0 1-1-1v-6a1 1 0 0 1 1-1h14a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1h-2M7 14h10v6H7z',
+  cadeado: 'M6 11h12v9H6zM8 11V8a4 4 0 0 1 8 0v3',
   instagram: 'M7 3h10a4 4 0 0 1 4 4v10a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4V7a4 4 0 0 1 4-4zM12 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM17.5 6.5h.01',
 }
 
@@ -79,15 +86,14 @@ export function Vitrine(
   const zap = loja.whatsapp ? linkWhatsapp(loja.whatsapp, `Oi! Vim pela loja ${loja.nome} e queria tirar uma dúvida.`) : ''
   const temSobre = loja.sobre.trim().length > 0
   const ga4 = loja.ga4 && /^G-[A-Z0-9]+$/.test(loja.ga4) ? loja.ga4 : null
+  const cats = p.categorias ?? []
   const pixel = loja.meta_pixel && /^\d{10,20}$/.test(loja.meta_pixel) ? loja.meta_pixel : null
   const eventos = (ga4 || pixel) && meta.eventos?.length ? JSON.stringify(meta.eventos) : undefined
   const menu = [
     { caminho: '/', texto: 'Início' },
     { caminho: '/produtos', texto: 'Produtos' },
-    ...(temSobre ? [{ caminho: '/sobre', texto: 'Sobre' }] : []),
-    { caminho: '/contato', texto: 'Contato' },
-    { caminho: '/meus-pedidos', texto: 'Meus pedidos' },
   ]
+  const menuFim = [...(temSobre ? [{ caminho: '/sobre', texto: 'Sobre' }] : []), { caminho: '/contato', texto: 'Contato' }]
   return (
     <>
       {raw('<!doctype html>')}
@@ -131,28 +137,71 @@ export function Vitrine(
           )}
           <header class="cabecalho">
             <div class="cabecalho__topo envelope">
-              <a class="cabecalho__marca" href={ir(base, '/')}>
+              <a class={`cabecalho__marca${loja.logo_key ? ' cabecalho__marca--logo' : ''}`} href={ir(base, '/')}>
                 {loja.logo_key ? <img src={urlImagem(loja.logo_key)} alt={loja.nome} /> : <span>{loja.nome}</span>}
               </a>
               <form class="busca" role="search" method="get" action={ir(base, '/produtos')}>
-                <Icone d={ICONES.busca} />
                 <input type="search" name="q" placeholder="Buscar na loja" aria-label="Buscar na loja" autocomplete="off" enterkeyhint="search" />
+                <button type="submit" class="busca__botao" aria-label="Buscar">
+                  <Icone d={ICONES.busca} />
+                </button>
               </form>
-              <a class="cabecalho__sacola" href={ir(base, '/carrinho')} aria-label={p.carrinho ? `Carrinho, ${p.carrinho} ${p.carrinho === 1 ? 'item' : 'itens'}` : 'Carrinho vazio'}>
-                <Icone d={ICONES.sacola} />
-                {p.carrinho > 0 && (
-                  <span class="contador" aria-hidden="true">
-                    {p.carrinho}
-                  </span>
-                )}
-              </a>
-            </div>
-            <nav class="cabecalho__menu envelope" aria-label="Loja">
-              {menu.map((m) => (
-                <a href={ir(base, m.caminho)} aria-current={meta.secao === m.caminho ? 'page' : undefined}>
-                  {m.texto}
+              <div class="cabecalho__acoes">
+                <a class="cabecalho__compras" href={ir(base, '/meus-pedidos')} aria-current={meta.secao === '/meus-pedidos' ? 'page' : undefined}>
+                  <Icone d={ICONES.pessoa} />
+                  <span>Minhas compras</span>
                 </a>
-              ))}
+                <a class="cabecalho__sacola" href={ir(base, '/carrinho')} aria-label={p.carrinho ? `Carrinho, ${p.carrinho} ${p.carrinho === 1 ? 'item' : 'itens'}` : 'Carrinho vazio'}>
+                  <Icone d={ICONES.sacola} />
+                  {p.carrinho > 0 && (
+                    <span class="contador" aria-hidden="true">
+                      {p.carrinho}
+                    </span>
+                  )}
+                </a>
+              </div>
+            </div>
+            <nav class="cabecalho__menu" aria-label="Loja">
+              <ul class="envelope">
+                {menu.map((m) => (
+                  <li>
+                    <a href={ir(base, m.caminho)} aria-current={meta.secao === m.caminho ? 'page' : undefined}>
+                      {m.texto}
+                    </a>
+                  </li>
+                ))}
+                {cats.length > 0 && (
+                  <li class="menu-categorias">
+                    <details data-menu>
+                      <summary>
+                        Categorias
+                        <Icone d={ICONES.abaixo} />
+                      </summary>
+                      <ul class="menu-categorias__lista">
+                        {cats.map((k) => (
+                          <li>
+                            <a href={ir(base, `/categoria/${k.slug}`)}>{k.nome}</a>
+                          </li>
+                        ))}
+                      </ul>
+                    </details>
+                  </li>
+                )}
+                {menuFim.map((m) => (
+                  <li>
+                    <a href={ir(base, m.caminho)} aria-current={meta.secao === m.caminho ? 'page' : undefined}>
+                      {m.texto}
+                    </a>
+                  </li>
+                ))}
+                {zap && (
+                  <li>
+                    <a class="cabecalho__zap" href={linkWhatsapp(loja.whatsapp, `Oi! Vim pela loja ${loja.nome} e queria fazer um pedido.`)} target="_blank" rel="noopener">
+                      Compre pelo WhatsApp
+                    </a>
+                  </li>
+                )}
+              </ul>
             </nav>
           </header>
 
@@ -163,16 +212,13 @@ export function Vitrine(
           <footer class="rodape">
             <div class="envelope rodape__colunas">
               <div class="rodape__loja">
-                <p class="rodape__nome">{loja.nome}</p>
+                <a class="rodape__nome" href={ir(base, '/')}>
+                  {loja.logo_key ? <img src={urlImagem(loja.logo_key)} alt={loja.nome} loading="lazy" /> : loja.nome}
+                </a>
                 {loja.descricao && <p>{loja.descricao}</p>}
-                {loja.instagram && (
-                  <a class="rodape__social" href={`https://instagram.com/${loja.instagram}`} target="_blank" rel="noopener">
-                    <Icone d={ICONES.instagram} />@{loja.instagram}
-                  </a>
-                )}
               </div>
-              <nav aria-label="A loja">
-                <h2>A loja</h2>
+              <nav aria-label="Navegação">
+                <h2>Navegação</h2>
                 <ul>
                   <li>
                     <a href={ir(base, '/produtos')}>Todos os produtos</a>
@@ -183,11 +229,42 @@ export function Vitrine(
                     </li>
                   )}
                   <li>
+                    <a href={ir(base, '/meus-pedidos')}>Minhas compras</a>
+                  </li>
+                  {zap && (
+                    <li>
+                      <a href={zap} target="_blank" rel="noopener">
+                        Compre pelo WhatsApp
+                      </a>
+                    </li>
+                  )}
+                </ul>
+              </nav>
+              <nav aria-label="Atendimento">
+                <h2>Atendimento</h2>
+                <ul>
+                  <li>
                     <a href={ir(base, '/contato')}>Contato</a>
                   </li>
-                  <li>
-                    <a href={ir(base, '/meus-pedidos')}>Meus pedidos</a>
-                  </li>
+                  {loja.instagram && (
+                    <li>
+                      <a href={`https://instagram.com/${loja.instagram}`} target="_blank" rel="noopener">
+                        Instagram
+                      </a>
+                    </li>
+                  )}
+                  {loja.email_contato && (
+                    <li>
+                      <a href={`mailto:${loja.email_contato}`}>E-mail</a>
+                    </li>
+                  )}
+                  {zap && (
+                    <li>
+                      <a href={zap} target="_blank" rel="noopener">
+                        WhatsApp
+                      </a>
+                    </li>
+                  )}
                 </ul>
               </nav>
               <nav aria-label="Informações">
@@ -208,10 +285,10 @@ export function Vitrine(
             <div class="rodape__base envelope">
               <span>
                 © {new Date().getUTCFullYear()} {loja.nome}
-                {loja.documento ? ` · ${loja.documento}` : ''}
+                {loja.documento ? ` · ${loja.documento}` : ''}. Pagamento via <strong>Mercado Pago</strong>.
               </span>
               <a href={`${p.env.SITE_URL}/?utm_source=loja&utm_medium=rodape&utm_campaign=${loja.slug}`} class="rodape__credito">
-                Loja criada com Lojinha Pronta
+                Loja criada com <strong>Lojinha Pronta</strong>
               </a>
             </div>
           </footer>
@@ -253,10 +330,32 @@ export function CartaoProduto({ produto, loja, base }: { produto: Produto; loja:
           <CapaProduto produto={produto} loja={loja} />
           {produto.preco_de_centavos && produto.preco_de_centavos > produto.preco_centavos ? <span class="selo">Oferta</span> : null}
         </span>
-        <span class="produto__nome">{produto.nome}</span>
-        <Preco produto={produto} />
+        <span class="produto__info">
+          <Preco produto={produto} />
+          <span class="produto__nome">{produto.nome}</span>
+          <span class="produto__entrega">
+            <Icone d={ICONES.check} />
+            Download na hora
+          </span>
+        </span>
       </a>
     </li>
+  )
+}
+
+/** "R$ 9,90" com os centavos pequenos e no alto, como etiqueta de loja. */
+function Valor({ centavos }: { centavos: number }) {
+  const texto = reais(centavos)
+  const m = /^(.*),(\d{2})$/.exec(texto)
+  if (!m) return <>{texto}</>
+  return (
+    <>
+      <span aria-hidden="true">
+        {m[1]}
+        <sup>{m[2]}</sup>
+      </span>
+      <span class="sr-only">{texto}</span>
+    </>
   )
 }
 
@@ -264,7 +363,7 @@ export function Preco({ produto, grande }: { produto: Produto; grande?: boolean 
   const de = produto.preco_de_centavos && produto.preco_de_centavos > produto.preco_centavos ? produto.preco_de_centavos : null
   return (
     <span class={`preco${grande ? ' preco--grande' : ''}`}>
-      <strong>{produto.preco_centavos === 0 ? 'Grátis' : reais(produto.preco_centavos)}</strong>
+      <strong>{produto.preco_centavos === 0 ? 'Grátis' : grande ? reais(produto.preco_centavos) : <Valor centavos={produto.preco_centavos} />}</strong>
       {de && (
         <s>
           <span class="sr-only">de </span>
@@ -275,34 +374,55 @@ export function Preco({ produto, grande }: { produto: Produto; grande?: boolean 
   )
 }
 
-export function Garantias() {
+/** Fileira de produtos que rola para o lado, com setas no topo do bloco. */
+export function Trilho({ id, children }: PropsWithChildren<{ id: string }>) {
   return (
-    <ul class="garantias">
-      <li>
-        <Icone d={ICONES.check} />
-        <span>
-          <strong>Entrega na hora</strong> Assim que o pagamento é confirmado
-        </span>
-      </li>
-      <li>
-        <Icone d={ICONES.cartao} />
-        <span>
-          <strong>Pix, cartão ou boleto</strong> Pagamento seguro pelo Mercado Pago
-        </span>
-      </li>
-      <li>
-        <Icone d={ICONES.baixar} />
-        <span>
-          <strong>Baixe quando quiser</strong> O link chega no seu e-mail
-        </span>
-      </li>
+    <ul class="trilho" id={id} data-trilho>
+      {children}
     </ul>
   )
 }
 
-export function Bloco(p: PropsWithChildren<{ titulo?: Child; class?: string; acao?: Child }>) {
+export function SetasTrilho({ alvo }: { alvo: string }) {
   return (
-    <section class={`bloco ${p.class ?? ''}`}>
+    <span class="setas" data-setas={alvo} hidden>
+      <button type="button" class="seta" data-seta="-1" aria-controls={alvo} aria-label="Voltar">
+        <Icone d={ICONES.anterior} />
+      </button>
+      <button type="button" class="seta" data-seta="1" aria-controls={alvo} aria-label="Avançar">
+        <Icone d={ICONES.seguir} />
+      </button>
+    </span>
+  )
+}
+
+/** Os três passos da compra, no pé da página inicial. */
+export function ComoFunciona() {
+  const passos = [
+    { icone: ICONES.carrinho, titulo: 'Você compra', texto: 'Pagamento seguro por Pix, cartão ou boleto, pelo Mercado Pago.' },
+    { icone: ICONES.email, titulo: 'Recebe na hora', texto: 'O link para baixar é liberado assim que o pagamento é aprovado e chega no seu e-mail.' },
+    { icone: ICONES.impressora, titulo: 'Imprime e usa', texto: 'Abra no celular ou no computador e imprima quantas vezes precisar.' },
+  ]
+  return (
+    <ol class="passos">
+      {passos.map((x, i) => (
+        <li>
+          <span class="passos__icone">
+            <Icone d={x.icone} />
+          </span>
+          <strong>
+            {i + 1}. {x.titulo}
+          </strong>
+          <span>{x.texto}</span>
+        </li>
+      ))}
+    </ol>
+  )
+}
+
+export function Bloco(p: PropsWithChildren<{ titulo?: Child; class?: string; acao?: Child; id?: string }>) {
+  return (
+    <section class={`bloco ${p.class ?? ''}`} id={p.id}>
       {p.titulo && (
         <header class="bloco__topo">
           <h2>{p.titulo}</h2>
