@@ -60,7 +60,7 @@ export function rotasAvaliacoes(app: AppPainel) {
             ))}
           </ul>
         ) : (
-          <Vazio titulo={ver ? 'Nenhuma avaliação escondida' : 'Nenhuma avaliação ainda'} icone="estrela">
+          <Vazio titulo={ver ? 'Nenhuma avaliação escondida' : 'Nenhuma avaliação ainda'} icone="avaliacoes">
             <p>Três dias depois da compra, a cliente recebe um e-mail pedindo para contar o que achou.</p>
           </Vazio>
         )}

@@ -46,6 +46,24 @@ o painel avisa e a loja segue no ar enquanto o Stripe tenta de novo — até 14
 dias. Cancelou: fica no ar até o fim do mês pago. Venceu: a vitrine mostra
 "voltamos logo", mas quem já comprou continua baixando.
 
+## Para vender mais
+
+Inspirados no que a Nuvemshop oferece, pensados para produto digital:
+
+- **Descontos** (`src/lib/descontos.ts`, painel → Descontos): cupom (% ou R$,
+  compra mínima, limite de usos, validade, link `?cupom=CODIGO`), promoção
+  automática ("leve 3, pague 2" ou % a partir de N produtos) e desconto no Pix.
+  Cupom e promoção não se somam (vale o maior); o Pix vem por cima. Com Pix, o
+  checkout do Mercado Pago abre só com Pix.
+- **Lembrete de pagamento** e **pedido de avaliação** (`src/lib/lembretes.ts`):
+  e-mails automáticos do cron, um por pedido, desligáveis em Dados da loja.
+- **Kit**: um produto com vários arquivos (`produto_arquivos`).
+- **Avaliações** só de quem comprou, pela página do pedido, com estrelas no Google.
+- **Clientes**, **Relatórios**, planilhas CSV de clientes e vendas, **venda
+  manual** (pedido pago fora da loja) e **duplicar produto** no painel.
+- **Meta Pixel** ao lado do Google Analytics, com os eventos de produto,
+  carrinho e compra.
+
 ## Pastas
 
 | caminho | o quê |

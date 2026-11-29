@@ -115,7 +115,9 @@ async function telaDescontos(c: Ctx, erros: Record<string, string> = {}, valores
             <Campo rotulo="Vale até (opcional)" nome="valido_ate" valor={valores.valido_ate} tipo="date" erro={erros.valido_ate} />
           </div>
           <div>
-            <Botao icone="mais">Criar cupom</Botao>
+            <Botao tipo="secundario" icone="mais">
+              Criar cupom
+            </Botao>
           </div>
         </form>
       </Cartao>
@@ -171,14 +173,16 @@ async function telaDescontos(c: Ctx, erros: Record<string, string> = {}, valores
             <Campo rotulo="Vale até (opcional)" nome="valido_ate" valor={valores.pvalido_ate} tipo="date" erro={erros.pvalido_ate} />
           </div>
           <div>
-            <Botao icone="mais">Criar promoção</Botao>
+            <Botao tipo="secundario" icone="mais">
+              Criar promoção
+            </Botao>
           </div>
         </form>
       </Cartao>
 
       <Cartao titulo="Desconto no Pix" descricao="O Pix não tem taxa de parcelamento nem risco de estorno: vale dar um desconto para quem paga com ele.">
         <form method="post" action="/painel/descontos/pix" class="form form--linha">
-          <Campo rotulo="Desconto para quem paga com Pix" nome="desconto_pix" valor={String(loja.desconto_pix || '')} tipo="number" min={0} modo="numeric" sufixo="%" placeholder="0" erro={erros.desconto_pix} />
+          <Campo rotulo="Desconto no Pix (%)" nome="desconto_pix" valor={String(loja.desconto_pix || '')} tipo="number" min={0} modo="numeric" placeholder="0" erro={erros.desconto_pix} />
           <Botao tipo="secundario">Salvar</Botao>
         </form>
         <p class="campo__ajuda">

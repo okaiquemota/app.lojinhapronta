@@ -298,7 +298,7 @@ async function aplicarPagamento(env: Env, pedido: Pedido, p: Pagamento): Promise
 
   if (pagoCerto && pedido.status === 'pendente') {
     await marcarPago(env, pedido, { metodo: metodoDoPagamento(p), mpPagamentoId: String(p.id), mpStatus: p.status })
-    return { ...pedido, status: 'pago', metodo: metodoDoPagamento(p), mp_pagamento_id: String(p.id), mp_status: p.status }
+    return { ...pedido, status: 'pago', pago_em: agora(), metodo: metodoDoPagamento(p), mp_pagamento_id: String(p.id), mp_status: p.status }
   }
 
   if ((p.status === 'refunded' || p.status === 'charged_back') && pedido.status !== 'reembolsado') {
