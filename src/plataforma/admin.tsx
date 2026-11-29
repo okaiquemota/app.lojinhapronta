@@ -39,6 +39,7 @@ admin.get('/', async (c) => {
   ).first<{ v: number }>()
   const tag = (l: Loja) => {
     const s = situacao(l)
+    if (s.tipo === 'assinante' && s.isenta) return <Etiqueta cor="verde">Loja da casa</Etiqueta>
     if (s.tipo === 'assinante') return s.atrasada ? <Etiqueta cor="amarelo">Pagamento atrasado</Etiqueta> : <Etiqueta cor="verde">{l.assinatura_status === 'trialing' ? 'Assinante (no teste)' : 'Assinante'}</Etiqueta>
     if (s.tipo === 'teste') return <Etiqueta cor="azul">Teste até {dataBR(s.ate)}</Etiqueta>
     if (s.tipo === 'cancelada') return <Etiqueta cor="amarelo">Cancelada</Etiqueta>

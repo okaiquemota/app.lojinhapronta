@@ -30,6 +30,7 @@ function loja(parcial: Partial<Loja> = {}): Loja {
     assinatura_valida_ate: null,
     assinatura_cancelada: 0,
     assinatura_atrasada_desde: null,
+    isenta: 0,
     aberta: 1,
     ...parcial,
   } as Loja
@@ -271,5 +272,21 @@ describe('quem pode ter domínio próprio', () => {
     assert.equal(await podeTerDominio(comPlanos, loja({ assinatura_status: 'active', plano_id: 'profissional' })), true)
     assert.equal(await podeTerDominio(comPlanos, loja({ assinatura_status: 'active', plano_id: 'essencial' })), false)
     assert.equal(await podeTerDominio(comPlanos, loja({ assinatura_status: 'canceled', plano_id: 'profissional' })), false)
+  })
+
+  it('loja da casa (isenta) tem domínio pelo plano, sem pagar', async () => {
+    assert.equal(await podeTerDominio(comPlanos, loja({ isenta: 1, plano_id: 'profissional' })), true)
+    assert.equal(await podeTerDominio(comPlanos, loja({ isenta: 1, plano_id: 'essencial' })), false)
+  })
+})
+
+describe('loja da casa', () => {
+  it('fica no ar sem assinatura nem teste', () => {
+    const s = situacaoDaAssinatura(loja({ isenta: 1, teste_ate: daqui(-30) }))
+    assert.equal(s.noAr, true)
+    assert.equal(s.tipo, 'assinante')
+  })
+  it('fechada pela lojista continua fechada', () => {
+    assert.equal(situacao(loja({ isenta: 1, aberta: 0 })).tipo, 'fechada')
   })
 })

@@ -350,10 +350,44 @@ endereço para onde o painel mandou):
 curl -X POST http://127.0.0.1:9998/_completar -H 'Content-Type: application/json' -d '{"id": "cs_test_..."}'
 ```
 
+## Loja da casa (sem mensalidade)
+
+A Loja do Kiwi e outras lojas da própria Lojinha Pronta ficam no ar sem pagar.
+Elas contam como assinante em dia do plano em `plano_id` (domínio próprio,
+limites), não aparecem na receita do `/admin` e o painel mostra "Loja da casa"
+no lugar dos botões de assinar. Não tem tela, é um `UPDATE`:
+
+```bash
+npx wrangler d1 execute DB --remote --command "UPDATE lojas SET isenta = 1, plano_id = 'profissional' WHERE slug = 'kiwi'"
+```
+
+## Importar a Loja do Kiwi (ou outra loja feita pela fábrica)
+
+`ferramentas/importar-loja.mjs` lê o `fabrica/catalogo.json` do repo
+`app.lojadokiwi` e cadastra os produtos próprios numa loja que já existe aqui:
+categorias, capa e galeria (R2 público) e o PDF (R2 privado), com limite de 30
+downloads. Rodar de novo atualiza em vez de duplicar (o produto é achado pelo
+endereço, que é o id da fábrica), então é assim também que um produto novo da
+semana entra na loja.
+
+```bash
+node ferramentas/importar-loja.mjs --loja kiwi --origem ../app.lojadokiwi --simular --remote
+```
+
+```bash
+node ferramentas/importar-loja.mjs --loja kiwi --origem ../app.lojadokiwi --remote
+```
+
+Crie a loja pelo cadastro antes. O PDF vem de `fabrica/saida/`; se não estiver
+lá, com `--remote` ele é baixado do cofre antigo (`lojadokiwi-produtos`).
+`--so <id>` importa um produto só, e `--local` grava no banco do `npm run dev`.
+Produtos parceiros (link da Kiwify, sem arquivo) ficam de fora.
+
 ## Próximos passos
 
 - **Atualizar a landing** (lojinhapronta.com.br), que ainda vende o serviço
   feito à mão por R$ 597, para levar ao cadastro.
-- **Trazer a Loja do Kiwi** para cá: os produtos dela já estão no catálogo do
-  legado.
+- **Trazer a Loja do Kiwi** para cá: produtos próprios já importam
+  (`ferramentas/importar-loja.mjs`); faltam os parceiros da Kiwify, o domínio
+  e os endereços antigos.
 - Cupom de desconto, produto físico com frete, relatórios.
