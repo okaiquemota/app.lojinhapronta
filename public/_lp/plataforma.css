@@ -588,3 +588,4 @@ hr { border: 0; border-top: 1px solid var(--borda); margin: 0; }
 .lista-descontos__info small { color: var(--texto-3); font-size: var(--t-2); }
 .lista-descontos__info p { color: var(--texto-2); font-size: var(--t-3); overflow-wrap: anywhere; }
 .subtitulo-cartao { font-size: var(--t-4); font-weight: var(--peso-forte); }
+.estrelas-painel { color: #b7791f; letter-spacing: .05em; }

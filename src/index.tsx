@@ -20,7 +20,7 @@ import { servirImagem } from './lib/arquivos'
 import { servirEstatico } from './estaticos'
 import { renovarTokensVencendo } from './lib/conta-mp'
 import { reconciliarPendentes } from './lib/pedidos'
-import { lembrarPagamentos } from './lib/lembretes'
+import { lembrarPagamentos, pedirAvaliacoes } from './lib/lembretes'
 import { reconciliarAssinaturas } from './lib/assinaturas'
 import { usarApiDeTeste } from './lib/mercadopago'
 import { usarStripeDeTeste } from './lib/stripe'
@@ -126,7 +126,11 @@ export default {
       (async () => {
         const pedidos = await reconciliarPendentes(env)
         const lembretes = await lembrarPagamentos(env)
-        if (new Date(evento.scheduledTime).getUTCHours() !== 6) {
+        // Pedido de avaliação às 13h UTC (10h em Brasília): e-mail de manhã, não de madrugada.
+        const hora = new Date(evento.scheduledTime).getUTCHours()
+        const avaliacoes = hora === 13 ? await pedirAvaliacoes(env) : 0
+        if (avaliacoes) console.log(`[cron] pedidos de avaliação=${avaliacoes}`)
+        if (hora !== 6) {
           console.log(`[cron] pedidos pagos achados=${pedidos} lembretes=${lembretes}`)
           return
         }

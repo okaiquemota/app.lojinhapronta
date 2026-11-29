@@ -55,6 +55,7 @@ const MENU: { href: string; texto: string; icone: string; chave: string }[] = [
   { href: '/painel/categorias', texto: 'Categorias', icone: 'categorias', chave: 'categorias' },
   { href: '/painel/pedidos', texto: 'Vendas', icone: 'pedidos', chave: 'pedidos' },
   { href: '/painel/clientes', texto: 'Clientes', icone: 'clientes', chave: 'clientes' },
+  { href: '/painel/avaliacoes', texto: 'Avaliações', icone: 'estrela', chave: 'avaliacoes' },
   { href: '/painel/descontos', texto: 'Descontos', icone: 'descontos', chave: 'descontos' },
   { href: '/painel/aparencia', texto: 'Aparência', icone: 'aparencia', chave: 'aparencia' },
   { href: '/painel/configuracoes', texto: 'Dados da loja', icone: 'config', chave: 'configuracoes' },

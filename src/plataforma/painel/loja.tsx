@@ -235,6 +235,12 @@ export function rotasLoja(app: AppPainel) {
             rotulo="Lembrar quem não terminou de pagar"
             ajuda="Quem gerou o Pix ou o boleto e não pagou recebe um e-mail só, entre 1 e 24 horas depois, com o botão para pagar."
           />
+          <Marcador
+            nome="pedir_avaliacao"
+            marcado={!!l.pedir_avaliacao}
+            rotulo="Pedir avaliação depois da compra"
+            ajuda="Três dias depois da compra, a cliente recebe um e-mail para contar o que achou. A avaliação aparece na página do produto."
+          />
         </Cartao>
 
         <Cartao titulo="Medição">
@@ -259,7 +265,7 @@ export function rotasLoja(app: AppPainel) {
     const doc = soNumeros(campo(f.documento, 20))
     await c.env.DB.prepare(
       `UPDATE lojas SET whatsapp = ?, instagram = ?, email_contato = ?, responsavel = ?, documento = ?, cidade_uf = ?, sobre = ?, ga4 = ?,
-         aberta = ?, lembrete_pagamento = ?, atualizada_em = ? WHERE id = ?`,
+         aberta = ?, lembrete_pagamento = ?, pedir_avaliacao = ?, atualizada_em = ? WHERE id = ?`,
     )
       .bind(
         normalizarWhatsapp(campo(f.whatsapp, 30)),
@@ -272,6 +278,7 @@ export function rotasLoja(app: AppPainel) {
         /^G-[A-Z0-9]{4,15}$/.test(ga4) ? ga4 : '',
         f.aberta ? 1 : 0,
         f.lembrete_pagamento ? 1 : 0,
+        f.pedir_avaliacao ? 1 : 0,
         agora(),
         l.id,
       )

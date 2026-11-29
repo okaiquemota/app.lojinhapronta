@@ -133,3 +133,16 @@ describe('planilha CSV', async () => {
     assert.ok(planilhaCsv(['a'], [['b']]).startsWith('﻿a\r\nb'))
   })
 })
+
+describe('avaliações', async () => {
+  const { nomePublico, estrelasTexto, mediaTexto } = await import('../src/lib/avaliacoes')
+  it('mostra só o primeiro nome e a inicial', () => {
+    assert.equal(nomePublico('Ana Paula de Souza'), 'Ana S.')
+    assert.equal(nomePublico('  ana  '), 'ana')
+    assert.equal(nomePublico(''), 'Cliente')
+  })
+  it('estrelas e média', () => {
+    assert.equal(estrelasTexto(4), '★★★★☆')
+    assert.equal(mediaTexto(4.666), '4,7')
+  })
+})

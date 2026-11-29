@@ -7,13 +7,13 @@ import { Hono } from 'hono'
 import type { Context } from 'hono'
 import { getCookie, setCookie } from 'hono/cookie'
 import { raw } from 'hono/html'
-import type { ArquivoExtra, Categoria, Env, Loja, Pedido, PedidoItem, Produto, VarsLoja } from '../tipos'
-import { AvisoLoja, Bloco, CapaProduto, CartaoProduto, CoresDaLoja, Garantias, ICONES, Icone, IconeZap, Preco, Vitrine, ir, type Meta } from './layout'
+import type { ArquivoExtra, Avaliacao, Categoria, Env, Loja, Pedido, PedidoItem, Produto, VarsLoja } from '../tipos'
+import { AvisoLoja, Bloco, CapaProduto, CartaoProduto, CoresDaLoja, Estrelas, Garantias, ICONES, Icone, IconeZap, Preco, Vitrine, ir, type Meta } from './layout'
 import { urlEstatico } from '../estaticos'
 import { Contato, Privacidade, Reembolso, Termos } from './legal'
 import { TextoRico, resumir } from '../lib/texto'
 import { lojaPorDominio, lojaPorSlug, situacao, urlImagem } from '../lib/lojas'
-import { campo, dataHoraBR, emailValido, linkWhatsapp, lista, reais, tamanhoArquivo } from '../lib/formato'
+import { campo, dataBR, dataHoraBR, emailValido, linkWhatsapp, lista, reais, tamanhoArquivo } from '../lib/formato'
 import { contaConectada } from '../lib/conta-mp'
 import { ErroVenda, contaDoCarrinho, criarPedido, descontosDoPedido, itensDoPedido, pedidoPorToken, sincronizarPedido } from '../lib/pedidos'
 import { codigoDeCupom, nomeDaPromocao, type Calculo } from '../lib/descontos'
@@ -22,6 +22,8 @@ import { registrarTentativa, tentativasRecentes } from '../lib/sessao'
 import { urlDaLoja } from '../lib/dominio'
 import { cabecalhosVitrine } from '../lib/cabecalhos'
 import { destinoAntigo } from '../lib/redirecionamentos'
+import { gerarId } from '../lib/seguranca'
+import { mediaTexto, nomePublico } from '../lib/avaliacoes'
 
 type C = Context<{ Bindings: Env; Variables: VarsLoja }>
 const app = new Hono<{ Bindings: Env; Variables: VarsLoja }>()
@@ -388,6 +390,12 @@ app.get('/produto/:slug', async (c) => {
       .all<Produto>(),
     c.env.DB.prepare('SELECT arquivo_tamanho FROM produto_arquivos WHERE produto_id = ?').bind(p.id).all<{ arquivo_tamanho: number | null }>(),
   ])
+  const [notas, avaliacoes] = await Promise.all([
+    c.env.DB.prepare('SELECT AVG(nota) AS media, COUNT(*) AS total FROM avaliacoes WHERE produto_id = ? AND visivel = 1').bind(p.id).first<{ media: number | null; total: number }>(),
+    c.env.DB.prepare('SELECT * FROM avaliacoes WHERE produto_id = ? AND visivel = 1 ORDER BY criado_em DESC LIMIT 30').bind(p.id).all<Avaliacao>(),
+  ])
+  const nAval = notas?.total ?? 0
+  const media = notas?.media ?? 0
   const nArquivos = 1 + extras.results.length
   const tamanhoTotal = (p.arquivo_tamanho ?? 0) + extras.results.reduce((s, a) => s + (a.arquivo_tamanho ?? 0), 0)
   const imagens = lista(p.imagens)
@@ -418,6 +426,19 @@ app.get('/produto/:slug', async (c) => {
           availability: 'https://schema.org/InStock',
           url: absoluta(c, `/produto/${p.slug}`),
         },
+        // Estrelas no Google: só com avaliação de verdade.
+        ...(nAval > 0
+          ? {
+              aggregateRating: { '@type': 'AggregateRating', ratingValue: (Math.round(media * 10) / 10).toFixed(1), reviewCount: nAval, bestRating: 5, worstRating: 1 },
+              review: avaliacoes.results.slice(0, 5).map((a) => ({
+                '@type': 'Review',
+                author: { '@type': 'Person', name: a.nome },
+                datePublished: a.criado_em.slice(0, 10),
+                reviewRating: { '@type': 'Rating', ratingValue: a.nota, bestRating: 5 },
+                reviewBody: a.texto || undefined,
+              })),
+            }
+          : {}),
       },
     },
     <>
@@ -452,6 +473,14 @@ app.get('/produto/:slug', async (c) => {
           </div>
           <div class="compra">
             <h1>{p.nome}</h1>
+            {nAval > 0 && (
+              <a class="nota-produto" href="#avaliacoes">
+                <Estrelas nota={media} rotulo={`Nota ${mediaTexto(media)} de 5`} />
+                <span>
+                  {mediaTexto(media)} · {nAval === 1 ? '1 avaliação' : `${nAval} avaliações`}
+                </span>
+              </a>
+            )}
             <Preco produto={p} grande />
             {loja.desconto_pix > 0 && p.preco_centavos > 0 && vendeOnline && (
               <p class="compra__pix">
@@ -519,6 +548,25 @@ app.get('/produto/:slug', async (c) => {
             <h2>Descrição</h2>
             <TextoRico texto={p.descricao} />
           </div>
+        )}
+        {nAval > 0 && (
+          <section class="avaliacoes" id="avaliacoes">
+            <h2>
+              Avaliações <small>{`${mediaTexto(media)} de 5 · ${nAval === 1 ? '1 avaliação' : `${nAval} avaliações`} de quem comprou`}</small>
+            </h2>
+            <ul>
+              {avaliacoes.results.map((a) => (
+                <li>
+                  <p class="avaliacoes__topo">
+                    <Estrelas nota={a.nota} />
+                    <strong>{a.nome}</strong>
+                    <span class="nota">{dataBR(a.criado_em)}</span>
+                  </p>
+                  {a.texto && <p>{a.texto}</p>}
+                </li>
+              ))}
+            </ul>
+          </section>
         )}
       </Bloco>
       {relacionados.results.length > 0 && (
@@ -859,6 +907,14 @@ app.get('/pedido/:token', async (c) => {
   const kit = pedido.status === 'pago' ? await extrasDosItens(c.env, itens) : new Map<string, (ArquivoExtra & { baixados: number })[]>()
   const recente = Date.now() - Date.parse(pedido.criado_em) < 3 * 3_600_000
   const esperando = pedido.status === 'pendente'
+  let paraAvaliar: typeof itens = []
+  if (pedido.status === 'pago' && itens.some((i) => i.produto_id)) {
+    const feitas = await c.env.DB.prepare(`SELECT item_id FROM avaliacoes WHERE item_id IN (${itens.map(() => '?').join(',')})`)
+      .bind(...itens.map((i) => i.id))
+      .all<{ item_id: string }>()
+    const ja = new Set(feitas.results.map((f) => f.item_id))
+    paraAvaliar = itens.filter((i) => i.produto_id && !ja.has(i.id))
+  }
 
   return c.html(
     <Vitrine env={c.env} loja={loja} base={base} meta={{ titulo: `Pedido nº ${pedido.numero}`, indexar: false, atualizar: esperando && recente ? 8 : undefined }} carrinho={lerCarrinho(c).length}>
@@ -906,6 +962,44 @@ app.get('/pedido/:token', async (c) => {
                   ]
                 })}
               </ul>
+              {paraAvaliar.length > 0 && (
+                <section class="avaliar" id="avaliar">
+                  <h2>Conte o que achou</h2>
+                  <p class="pedido__texto">Sua avaliação aparece na página do produto e ajuda outras pessoas a escolher.</p>
+                  {c.req.query('avaliado') === '1' && (
+                    <AvisoLoja tipo="ok" papel="status">
+                      Obrigada pela avaliação!
+                    </AvisoLoja>
+                  )}
+                  {paraAvaliar.map((i) => (
+                    <form method="post" action={ir(base, `/pedido/${pedido!.token}/avaliar/${i.id}`)} class="formulario avaliar__form" data-enviando="Enviando…">
+                      <fieldset>
+                        <legend>{i.nome}</legend>
+                        <div class="avaliar__notas">
+                          {[5, 4, 3, 2, 1].map((n) => (
+                            <label>
+                              <input type="radio" name="nota" value={String(n)} required />
+                              <span>
+                                {'★'.repeat(n)} <small>{NOTAS[n]}</small>
+                              </span>
+                            </label>
+                          ))}
+                        </div>
+                      </fieldset>
+                      <label>
+                        <span>Comentário (opcional)</span>
+                        <textarea name="texto" rows={3} maxlength={1000} placeholder="Usei com a turma do 2º ano e…"></textarea>
+                      </label>
+                      <button class="btn btn--secundario">Enviar avaliação</button>
+                    </form>
+                  ))}
+                </section>
+              )}
+              {paraAvaliar.length === 0 && c.req.query('avaliado') === '1' && (
+                <AvisoLoja tipo="ok" papel="status">
+                  Obrigada pela avaliação!
+                </AvisoLoja>
+              )}
             </>
           )}
           {esperando && (
@@ -1057,6 +1151,29 @@ async function extrasDosItens(env: Env, itens: PedidoItem[]): Promise<Map<string
   for (const a of r.results) m.set(a.item_id, [...(m.get(a.item_id) ?? []), a])
   return m
 }
+
+const NOTAS: Record<number, string> = { 5: 'Amei', 4: 'Gostei', 3: 'Razoável', 2: 'Não gostei', 1: 'Ruim' }
+
+// Só quem comprou avalia: o link do pedido é a prova. Uma avaliação por item.
+app.post('/pedido/:token/avaliar/:item', async (c) => {
+  const loja = c.get('loja')
+  const base = c.get('base')
+  const pedido = await pedidoPorToken(c.env, loja.id, c.req.param('token'))
+  if (!pedido || pedido.status !== 'pago') return naoEncontrado(c)
+  const item = await c.env.DB.prepare('SELECT * FROM pedido_itens WHERE id = ? AND pedido_id = ?').bind(c.req.param('item'), pedido.id).first<PedidoItem>()
+  if (!item?.produto_id) return naoEncontrado(c)
+  const f = await c.req.parseBody()
+  const nota = Math.round(Number(f.nota))
+  if (!(nota >= 1 && nota <= 5)) return c.redirect(ir(base, `/pedido/${pedido.token}#avaliar`))
+  const texto = campo(f.texto, 1000).replace(/\s+\n/g, '\n')
+  await c.env.DB.prepare(
+    `INSERT INTO avaliacoes (id, loja_id, produto_id, item_id, nome, nota, texto, criado_em) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+     ON CONFLICT (item_id) DO NOTHING`,
+  )
+    .bind(gerarId(), loja.id, item.produto_id, item.id, nomePublico(pedido.cliente_nome), nota, texto, new Date().toISOString())
+    .run()
+  return c.redirect(ir(base, `/pedido/${pedido.token}?avaliado=1#avaliar`))
+})
 
 // Arquivo a mais de um kit. O limite de downloads vale para cada arquivo.
 app.get('/pedido/:token/baixar/:item/:arquivo', async (c) => {

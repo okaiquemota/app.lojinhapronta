@@ -99,6 +99,8 @@ export type Loja = {
   desconto_pix: number
   /** 1 = manda o lembrete de Pix/boleto não pago (src/lib/lembretes.ts). */
   lembrete_pagamento: number
+  /** 1 = três dias depois da compra, pede a avaliação por e-mail. */
+  pedir_avaliacao: number
   ultimo_pedido: number
   criada_em: string
   atualizada_em: string
@@ -173,6 +175,19 @@ export type Pedido = {
   cupom_codigo: string | null
   so_pix: number
   lembrete_enviado_em: string | null
+  avaliacao_pedida_em: string | null
+}
+
+export type Avaliacao = {
+  id: string
+  loja_id: string
+  produto_id: string
+  item_id: string
+  nome: string
+  nota: number
+  texto: string
+  visivel: number
+  criado_em: string
 }
 
 export type PedidoItem = {

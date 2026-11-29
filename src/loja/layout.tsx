@@ -314,4 +314,17 @@ export function AvisoLoja(p: PropsWithChildren<{ tipo?: 'ok' | 'erro' | 'info'; 
   )
 }
 
+/** Estrelas da nota (visual); o número vai escrito para o leitor de tela. */
+export function Estrelas({ nota, rotulo }: { nota: number; rotulo?: string }) {
+  const n = Math.max(0, Math.min(5, Math.round(nota)))
+  return (
+    <span class="estrelas" role="img" aria-label={rotulo ?? `Nota ${n} de 5`}>
+      <span aria-hidden="true">{'★'.repeat(n)}</span>
+      <span aria-hidden="true" class="estrelas__vazias">
+        {'★'.repeat(5 - n)}
+      </span>
+    </span>
+  )
+}
+
 export { ICONES, Icone }
