@@ -85,6 +85,8 @@ export type Loja = {
   documento: string
   cidade_uf: string
   ga4: string
+  /** Id do Meta Pixel (só números). Vazio = desligado. */
+  meta_pixel: string
   aberta: number
   plano_id: string | null
   teste_ate: string
@@ -95,6 +97,12 @@ export type Loja = {
   assinatura_cancelada: number
   assinatura_atrasada_desde: string | null
   isenta: number                  // 1 = loja da casa: no ar sem mensalidade (migrations/0005)
+  /** % de desconto para quem paga com Pix (0 = sem). */
+  desconto_pix: number
+  /** 1 = manda o lembrete de Pix/boleto não pago (src/lib/lembretes.ts). */
+  lembrete_pagamento: number
+  /** 1 = três dias depois da compra, pede a avaliação por e-mail. */
+  pedir_avaliacao: number
   ultimo_pedido: number
   criada_em: string
   atualizada_em: string
@@ -130,6 +138,18 @@ export type Produto = {
   atualizado_em: string
 }
 
+/** Arquivo a mais de um kit (o primeiro fica em produtos.arquivo_*). */
+export type ArquivoExtra = {
+  id: string
+  produto_id: string
+  loja_id: string
+  arquivo_key: string
+  arquivo_nome: string
+  arquivo_tamanho: number | null
+  ordem: number
+  criado_em: string
+}
+
 export type Pedido = {
   id: string
   loja_id: string
@@ -148,6 +168,28 @@ export type Pedido = {
   pago_em: string | null
   verificado_em: string | null
   email_enviado_em: string | null
+  /** Antes dos descontos. NULL em pedido antigo (igual ao total). */
+  subtotal_centavos: number | null
+  desconto_centavos: number
+  /** JSON: [{rotulo, centavos}] */
+  descontos: string
+  cupom_id: string | null
+  cupom_codigo: string | null
+  so_pix: number
+  lembrete_enviado_em: string | null
+  avaliacao_pedida_em: string | null
+}
+
+export type Avaliacao = {
+  id: string
+  loja_id: string
+  produto_id: string
+  item_id: string
+  nome: string
+  nota: number
+  texto: string
+  visivel: number
+  criado_em: string
 }
 
 export type PedidoItem = {

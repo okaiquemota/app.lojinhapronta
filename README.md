@@ -36,7 +36,9 @@ na API do Mercado Pago com o token da loja. O aviso (webhook) e a volta do
 checkout só dizem "vá olhar". Pagamento a menos, aviso forjado e aviso repetido
 não liberam nada nem mandam e-mail duas vezes. Reembolso corta o download.
 Se o aviso se perder, a própria página do pedido pergunta ao Mercado Pago
-enquanto espera, e o cron diário confere os pendentes.
+enquanto espera, e o cron de hora em hora confere os pendentes. Quem gerou o
+Pix ou o boleto e não pagou recebe um lembrete por e-mail (um só, entre 1 e
+24 horas depois).
 
 **Plano.** A loja nasce com 7 dias de teste grátis (sem cartão). Assinando
 durante o teste, a 1ª cobrança só acontece quando ele acaba. Cartão recusado:
@@ -44,11 +46,29 @@ o painel avisa e a loja segue no ar enquanto o Stripe tenta de novo — até 14
 dias. Cancelou: fica no ar até o fim do mês pago. Venceu: a vitrine mostra
 "voltamos logo", mas quem já comprou continua baixando.
 
+## Para vender mais
+
+Inspirados no que a Nuvemshop oferece, pensados para produto digital:
+
+- **Descontos** (`src/lib/descontos.ts`, painel → Descontos): cupom (% ou R$,
+  compra mínima, limite de usos, validade, link `?cupom=CODIGO`), promoção
+  automática ("leve 3, pague 2" ou % a partir de N produtos) e desconto no Pix.
+  Cupom e promoção não se somam (vale o maior); o Pix vem por cima. Com Pix, o
+  checkout do Mercado Pago abre só com Pix.
+- **Lembrete de pagamento** e **pedido de avaliação** (`src/lib/lembretes.ts`):
+  e-mails automáticos do cron, um por pedido, desligáveis em Dados da loja.
+- **Kit**: um produto com vários arquivos (`produto_arquivos`).
+- **Avaliações** só de quem comprou, pela página do pedido, com estrelas no Google.
+- **Clientes**, **Relatórios**, planilhas CSV de clientes e vendas, **venda
+  manual** (pedido pago fora da loja) e **duplicar produto** no painel.
+- **Meta Pixel** ao lado do Google Analytics, com os eventos de produto,
+  carrinho e compra.
+
 ## Pastas
 
 | caminho | o quê |
 |---|---|
-| `src/index.tsx` | entrada: decide painel × vitrine pelo endereço; cron diário |
+| `src/index.tsx` | entrada: decide painel × vitrine pelo endereço; cron (de hora em hora; tarefas diárias às 6h UTC) |
 | `src/plataforma/` | apresentação com planos, cadastro, entrar, painel, `/admin` |
 | `src/loja/` | vitrine: início, categorias, produto, carrinho, pedido, páginas legais |
 | `src/lib/limites.ts` | tamanho máximo do arquivo à venda, por plano |

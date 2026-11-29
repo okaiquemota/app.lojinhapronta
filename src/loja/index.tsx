@@ -7,20 +7,23 @@ import { Hono } from 'hono'
 import type { Context } from 'hono'
 import { getCookie, setCookie } from 'hono/cookie'
 import { raw } from 'hono/html'
-import type { Categoria, Env, Loja, Pedido, Produto, VarsLoja } from '../tipos'
-import { AvisoLoja, Bloco, CapaProduto, CartaoProduto, CoresDaLoja, Garantias, ICONES, Icone, IconeZap, Preco, Vitrine, ir, type Meta } from './layout'
+import type { ArquivoExtra, Avaliacao, Categoria, Env, Loja, Pedido, PedidoItem, Produto, VarsLoja } from '../tipos'
+import { AvisoLoja, Bloco, CapaProduto, CartaoProduto, CoresDaLoja, Estrelas, Garantias, ICONES, Icone, IconeZap, Preco, Vitrine, ir, type Meta } from './layout'
 import { urlEstatico } from '../estaticos'
 import { Contato, Privacidade, Reembolso, Termos } from './legal'
 import { TextoRico, resumir } from '../lib/texto'
 import { lojaPorDominio, lojaPorSlug, situacao, urlImagem } from '../lib/lojas'
-import { campo, dataHoraBR, emailValido, linkWhatsapp, lista, reais, tamanhoArquivo } from '../lib/formato'
+import { campo, dataBR, dataHoraBR, emailValido, linkWhatsapp, lista, reais, tamanhoArquivo } from '../lib/formato'
 import { contaConectada } from '../lib/conta-mp'
-import { ErroVenda, criarPedido, itensDoPedido, pedidoPorToken, sincronizarPedido } from '../lib/pedidos'
+import { ErroVenda, contaDoCarrinho, criarPedido, descontosDoPedido, itensDoPedido, pedidoPorToken, sincronizarPedido } from '../lib/pedidos'
+import { codigoDeCupom, nomeDaPromocao, type Calculo } from '../lib/descontos'
 import { enviarEmail, escaparHtml, moldeEmail } from '../lib/email'
 import { registrarTentativa, tentativasRecentes } from '../lib/sessao'
 import { urlDaLoja } from '../lib/dominio'
 import { cabecalhosVitrine } from '../lib/cabecalhos'
 import { destinoAntigo } from '../lib/redirecionamentos'
+import { gerarId } from '../lib/seguranca'
+import { mediaTexto, nomePublico } from '../lib/avaliacoes'
 
 type C = Context<{ Bindings: Env; Variables: VarsLoja }>
 const app = new Hono<{ Bindings: Env; Variables: VarsLoja }>()
@@ -43,6 +46,10 @@ app.use('*', async (c, next) => {
   }
   c.set('loja', loja)
   c.set('base', c.req.header('x-lp-base') ?? '')
+
+  // Link com cupom (…/?cupom=FUNDADORA): o cupom já fica guardado para o carrinho.
+  const cupomNoLink = c.req.method === 'GET' ? codigoDeCupom(c.req.query('cupom') ?? '') : ''
+  if (cupomNoLink) gravarCupom(c as C, cupomNoLink)
 
   // Fora do ar, a vitrine fecha — mas quem já pagou continua baixando.
   const s = situacao(loja)
@@ -128,6 +135,21 @@ function gravarCarrinho(c: C, ids: string[]) {
   setCookie(c, COOKIE_CARRINHO, ids.join('.'), {
     path: c.get('base') || '/',
     maxAge: 30 * 86400,
+    sameSite: 'Lax',
+    httpOnly: true,
+    secure: new URL(c.req.url).protocol === 'https:',
+  })
+}
+
+// Cupom digitado no carrinho (ou vindo de um link com ?cupom=).
+const COOKIE_CUPOM = 'lp_cupom'
+function lerCupom(c: C): string {
+  return codigoDeCupom(getCookie(c, COOKIE_CUPOM) ?? '')
+}
+function gravarCupom(c: C, codigo: string) {
+  setCookie(c, COOKIE_CUPOM, codigo, {
+    path: c.get('base') || '/',
+    maxAge: codigo ? 7 * 86400 : 0,
     sameSite: 'Lax',
     httpOnly: true,
     secure: new URL(c.req.url).protocol === 'https:',
@@ -361,12 +383,21 @@ app.get('/produto/:slug', async (c) => {
   const base = c.get('base')
   const p = await c.env.DB.prepare(`SELECT * FROM produtos WHERE ${VITRINE} AND slug = ?`).bind(loja.id, c.req.param('slug')).first<Produto>()
   if (!p) return naoEncontrado(c)
-  const [cat, relacionados] = await Promise.all([
+  const [cat, relacionados, extras] = await Promise.all([
     p.categoria_id ? c.env.DB.prepare('SELECT * FROM categorias WHERE id = ?').bind(p.categoria_id).first<Categoria>() : null,
     c.env.DB.prepare(`SELECT * FROM produtos WHERE ${VITRINE} AND id != ? ORDER BY (categoria_id IS ?) DESC, destaque DESC, criado_em DESC LIMIT 4`)
       .bind(loja.id, p.id, p.categoria_id)
       .all<Produto>(),
+    c.env.DB.prepare('SELECT arquivo_tamanho FROM produto_arquivos WHERE produto_id = ?').bind(p.id).all<{ arquivo_tamanho: number | null }>(),
   ])
+  const [notas, avaliacoes] = await Promise.all([
+    c.env.DB.prepare('SELECT AVG(nota) AS media, COUNT(*) AS total FROM avaliacoes WHERE produto_id = ? AND visivel = 1').bind(p.id).first<{ media: number | null; total: number }>(),
+    c.env.DB.prepare('SELECT * FROM avaliacoes WHERE produto_id = ? AND visivel = 1 ORDER BY criado_em DESC LIMIT 30').bind(p.id).all<Avaliacao>(),
+  ])
+  const nAval = notas?.total ?? 0
+  const media = notas?.media ?? 0
+  const nArquivos = 1 + extras.results.length
+  const tamanhoTotal = (p.arquivo_tamanho ?? 0) + extras.results.reduce((s, a) => s + (a.arquivo_tamanho ?? 0), 0)
   const imagens = lista(p.imagens)
   const origem = new URL(c.req.url).origin
   const noCarrinho = lerCarrinho(c).includes(p.id)
@@ -382,6 +413,7 @@ app.get('/produto/:slug', async (c) => {
       descricao: p.resumo || resumir(p.descricao) || `${p.nome} — ${loja.nome}`,
       canonica: absoluta(c, `/produto/${p.slug}`),
       imagem: imagens[0] ? `${origem}${urlImagem(imagens[0])}` : undefined,
+      eventos: [{ ga: 'view_item', meta: 'ViewContent', valor: p.preco_centavos, ids: [p.id], itens: [{ id: p.id, nome: p.nome, preco: p.preco_centavos }] }],
       jsonld: {
         '@context': 'https://schema.org',
         '@type': 'Product',
@@ -395,6 +427,19 @@ app.get('/produto/:slug', async (c) => {
           availability: 'https://schema.org/InStock',
           url: absoluta(c, `/produto/${p.slug}`),
         },
+        // Estrelas no Google: só com avaliação de verdade.
+        ...(nAval > 0
+          ? {
+              aggregateRating: { '@type': 'AggregateRating', ratingValue: (Math.round(media * 10) / 10).toFixed(1), reviewCount: nAval, bestRating: 5, worstRating: 1 },
+              review: avaliacoes.results.slice(0, 5).map((a) => ({
+                '@type': 'Review',
+                author: { '@type': 'Person', name: a.nome },
+                datePublished: a.criado_em.slice(0, 10),
+                reviewRating: { '@type': 'Rating', ratingValue: a.nota, bestRating: 5 },
+                reviewBody: a.texto || undefined,
+              })),
+            }
+          : {}),
       },
     },
     <>
@@ -429,7 +474,20 @@ app.get('/produto/:slug', async (c) => {
           </div>
           <div class="compra">
             <h1>{p.nome}</h1>
+            {nAval > 0 && (
+              <a class="nota-produto" href="#avaliacoes">
+                <Estrelas nota={media} rotulo={`Nota ${mediaTexto(media)} de 5`} />
+                <span>
+                  {mediaTexto(media)} · {nAval === 1 ? '1 avaliação' : `${nAval} avaliações`}
+                </span>
+              </a>
+            )}
             <Preco produto={p} grande />
+            {loja.desconto_pix > 0 && p.preco_centavos > 0 && vendeOnline && (
+              <p class="compra__pix">
+                ou <strong>{reais(Math.max(100, p.preco_centavos - Math.round((p.preco_centavos * loja.desconto_pix) / 100)))}</strong> no Pix ({loja.desconto_pix}% de desconto)
+              </p>
+            )}
             {p.resumo && <p class="compra__resumo">{p.resumo}</p>}
             {adicionado && (
               <AvisoLoja tipo="ok" papel="status">
@@ -472,8 +530,8 @@ app.get('/produto/:slug', async (c) => {
             <ul class="compra__fatos">
               <li>
                 <Icone d={ICONES.check} />
-                Arquivo digital{ext ? ` · ${ext}` : ''}
-                {p.arquivo_tamanho ? ` · ${tamanhoArquivo(p.arquivo_tamanho)}` : ''}
+                {nArquivos > 1 ? `Kit com ${nArquivos} arquivos` : `Arquivo digital${ext ? ` · ${ext}` : ''}`}
+                {tamanhoTotal ? ` · ${tamanhoArquivo(tamanhoTotal)}` : ''}
               </li>
               <li>
                 <Icone d={ICONES.check} />
@@ -491,6 +549,25 @@ app.get('/produto/:slug', async (c) => {
             <h2>Descrição</h2>
             <TextoRico texto={p.descricao} />
           </div>
+        )}
+        {nAval > 0 && (
+          <section class="avaliacoes" id="avaliacoes">
+            <h2>
+              Avaliações <small>{`${mediaTexto(media)} de 5 · ${nAval === 1 ? '1 avaliação' : `${nAval} avaliações`} de quem comprou`}</small>
+            </h2>
+            <ul>
+              {avaliacoes.results.map((a) => (
+                <li>
+                  <p class="avaliacoes__topo">
+                    <Estrelas nota={a.nota} />
+                    <strong>{a.nome}</strong>
+                    <span class="nota">{dataBR(a.criado_em)}</span>
+                  </p>
+                  {a.texto && <p>{a.texto}</p>}
+                </li>
+              ))}
+            </ul>
+          </section>
         )}
       </Bloco>
       {relacionados.results.length > 0 && (
@@ -532,10 +609,62 @@ async function produtosDoCarrinho(c: C): Promise<Produto[]> {
   return r.results
 }
 
-function TelaCarrinho({ c, produtos, erro, nome, email, pagamentosOk }: { c: C; produtos: Produto[]; erro?: string; nome?: string; email?: string; pagamentosOk: boolean }) {
+type Contas = { normal: Calculo & { codigoInexistente: boolean }; pix: (Calculo & { codigoInexistente: boolean }) | null }
+
+/** A conta do carrinho duas vezes quando a loja dá desconto no Pix: com e sem. */
+async function contasDoCarrinho(c: C, produtos: Produto[]): Promise<Contas> {
+  const loja = c.get('loja')
+  const precos = produtos.map((p) => p.preco_centavos)
+  const cupom = lerCupom(c)
+  const [normal, pix] = await Promise.all([
+    contaDoCarrinho(c.env, loja, precos, { cupom }),
+    loja.desconto_pix > 0 ? contaDoCarrinho(c.env, loja, precos, { cupom, comPix: true }) : null,
+  ])
+  return { normal, pix: pix && pix.total < normal.total ? pix : null }
+}
+
+function LinhasDaConta({ conta }: { conta: Calculo }) {
+  return (
+    <>
+      {conta.linhas.length > 0 && (
+        <p class="carrinho__linha">
+          <span>Subtotal</span>
+          <span>{reais(conta.subtotal)}</span>
+        </p>
+      )}
+      {conta.linhas.map((l) => (
+        <p class="carrinho__linha carrinho__linha--desconto">
+          <span>{l.rotulo}</span>
+          <span>−{reais(l.centavos)}</span>
+        </p>
+      ))}
+    </>
+  )
+}
+
+function TelaCarrinho({
+  c,
+  produtos,
+  contas,
+  erro,
+  erroCupom,
+  nome,
+  email,
+  pagamentosOk,
+}: {
+  c: C
+  produtos: Produto[]
+  contas: Contas
+  erro?: string
+  erroCupom?: string
+  nome?: string
+  email?: string
+  pagamentosOk: boolean
+}) {
   const base = c.get('base')
   const loja = c.get('loja')
-  const total = produtos.reduce((s, p) => s + p.preco_centavos, 0)
+  const conta = contas.normal
+  const total = conta.total
   if (!produtos.length) {
     return (
       <Bloco>
@@ -553,6 +682,8 @@ function TelaCarrinho({ c, produtos, erro, nome, email, pagamentosOk }: { c: C; 
     )
   }
   const podePagar = total === 0 || pagamentosOk
+  const cupomDigitado = lerCupom(c)
+  const avisoCupom = erroCupom ?? (conta.codigoInexistente ? `Não existe cupom ${cupomDigitado} nesta loja.` : conta.avisoCupom)
   return (
     <Bloco>
       <h1 class="titulo-pagina">Carrinho</h1>
@@ -578,10 +709,49 @@ function TelaCarrinho({ c, produtos, erro, nome, email, pagamentosOk }: { c: C; 
               </li>
             ))}
           </ul>
+          {conta.quase && (
+            <AvisoLoja tipo="info">
+              Falta {conta.quase.faltam === 1 ? '1 produto' : `${conta.quase.faltam} produtos`} para a promoção <strong>{nomeDaPromocao(conta.quase.promocao)}</strong>.{' '}
+              <a href={ir(base, '/produtos')}>Ver produtos</a>
+            </AvisoLoja>
+          )}
+          <LinhasDaConta conta={conta} />
           <p class="carrinho__total">
             <span>Total</span>
             <strong>{total === 0 ? 'Grátis' : reais(total)}</strong>
           </p>
+          {contas.pix && (
+            <p class="carrinho__pix">
+              ou <strong>{reais(contas.pix.total)}</strong> pagando com Pix ({loja.desconto_pix}% de desconto)
+            </p>
+          )}
+          {conta.subtotal > 0 && (
+            <form method="post" action={ir(base, '/carrinho/cupom')} class="cupom">
+              {cupomDigitado && !avisoCupom && conta.cupom ? (
+                <p class="cupom__aplicado">
+                  <span>
+                    Cupom <strong>{conta.cupom.codigo}</strong> aplicado
+                  </span>
+                  <button name="remover" value="1" class="link-simples">
+                    Tirar cupom
+                  </button>
+                </p>
+              ) : (
+                <>
+                  <label for="cupom">Cupom de desconto</label>
+                  <div class="cupom__linha">
+                    <input id="cupom" name="cupom" value={erroCupom ? '' : cupomDigitado} maxlength={30} autocomplete="off" autocapitalize="characters" spellcheck={false} />
+                    <button class="btn btn--secundario btn--pequeno">Aplicar</button>
+                  </div>
+                  {avisoCupom && (
+                    <p class="cupom__erro" role="alert">
+                      {avisoCupom}
+                    </p>
+                  )}
+                </>
+              )}
+            </form>
+          )}
         </div>
 
         <div class="carrinho__finalizar">
@@ -606,8 +776,19 @@ function TelaCarrinho({ c, produtos, erro, nome, email, pagamentosOk }: { c: C; 
                 <input name="email2" type="email" required maxlength={200} autocomplete="off" autocapitalize="none" spellcheck={false} />
               </label>
               <p class="nota">O link dos arquivos chega neste e-mail. Confira com atenção.</p>
-              <button class="btn btn--comprar">{total === 0 ? 'Receber meus arquivos' : 'Ir para o pagamento'}</button>
-              {total > 0 && <p class="nota centro">Você paga no ambiente seguro do Mercado Pago: Pix, cartão ou boleto.</p>}
+              {total > 0 && contas.pix ? (
+                <>
+                  <button class="btn btn--comprar" name="pagar" value="pix">
+                    Pagar com Pix · {reais(contas.pix.total)}
+                  </button>
+                  <button class="btn btn--secundario btn--largo" name="pagar" value="outros">
+                    Cartão ou boleto · {reais(total)}
+                  </button>
+                </>
+              ) : (
+                <button class="btn btn--comprar">{total === 0 ? 'Receber meus arquivos' : 'Ir para o pagamento'}</button>
+              )}
+              {total > 0 && <p class="nota centro">Você paga no ambiente seguro do Mercado Pago{contas.pix ? '.' : ': Pix, cartão ou boleto.'}</p>}
               <p class="nota centro">
                 Ao continuar, você concorda com os <a href={ir(base, '/termos-de-uso')}>termos de uso</a>.
               </p>
@@ -639,8 +820,42 @@ function TelaCarrinho({ c, produtos, erro, nome, email, pagamentosOk }: { c: C; 
 
 app.get('/carrinho', async (c) => {
   const produtos = await produtosDoCarrinho(c)
-  const ok = !!(await contaConectada(c.env, c.get('loja').id))
-  return pagina(c, { titulo: 'Carrinho', indexar: false }, <TelaCarrinho c={c} produtos={produtos} pagamentosOk={ok} />)
+  const [ok, contas] = await Promise.all([contaConectada(c.env, c.get('loja').id), contasDoCarrinho(c, produtos)])
+  const eventos = produtos.length
+    ? [{ ga: 'begin_checkout', meta: 'InitiateCheckout', valor: contas.normal.total, ids: produtos.map((p) => p.id), itens: produtos.map((p) => ({ id: p.id, nome: p.nome, preco: p.preco_centavos })) }]
+    : undefined
+  return pagina(c, { titulo: 'Carrinho', indexar: false, eventos }, <TelaCarrinho c={c} produtos={produtos} contas={contas} pagamentosOk={!!ok} />)
+})
+
+app.post('/carrinho/cupom', async (c) => {
+  const f = await c.req.parseBody()
+  const base = c.get('base')
+  if (f.remover) {
+    gravarCupom(c, '')
+    return c.redirect(ir(base, '/carrinho'))
+  }
+  const codigo = codigoDeCupom(String(f.cupom ?? ''))
+  if (!codigo) {
+    gravarCupom(c, '')
+    return c.redirect(ir(base, '/carrinho'))
+  }
+  // Cupom que não existe não fica guardado: a tela diz na hora e o campo volta vazio.
+  const existe = await c.env.DB.prepare('SELECT 1 FROM cupons WHERE loja_id = ? AND codigo = ?').bind(c.get('loja').id, codigo).first()
+  if (!existe) {
+    const chave = `cupom:${c.get('loja').id}:${c.req.header('cf-connecting-ip') ?? ''}`
+    await registrarTentativa(c.env, chave)
+    const produtos = await produtosDoCarrinho(c)
+    const [ok, contas] = await Promise.all([contaConectada(c.env, c.get('loja').id), contasDoCarrinho(c, produtos)])
+    const muitas = (await tentativasRecentes(c.env, chave)) > 20
+    return pagina(
+      c,
+      { titulo: 'Carrinho', indexar: false },
+      <TelaCarrinho c={c} produtos={produtos} contas={contas} pagamentosOk={!!ok} erroCupom={muitas ? 'Muitas tentativas. Espere um pouco e tente de novo.' : `Não existe cupom ${codigo} nesta loja.`} />,
+      422,
+    )
+  }
+  gravarCupom(c, codigo)
+  return c.redirect(ir(base, '/carrinho'))
 })
 
 app.post('/finalizar', async (c) => {
@@ -649,16 +864,21 @@ app.post('/finalizar', async (c) => {
   const email = campo(f.email, 200).toLowerCase()
   const email2 = campo(f.email2, 200).toLowerCase()
   const produtos = await produtosDoCarrinho(c)
-  const ok = !!(await contaConectada(c.env, c.get('loja').id))
-  const refazer = (erro: string) => pagina(c, { titulo: 'Carrinho', indexar: false }, <TelaCarrinho c={c} produtos={produtos} erro={erro} nome={nome} email={email} pagamentosOk={ok} />, 422)
+  const [ok, contas] = await Promise.all([contaConectada(c.env, c.get('loja').id), contasDoCarrinho(c, produtos)])
+  const refazer = (erro: string) =>
+    pagina(c, { titulo: 'Carrinho', indexar: false }, <TelaCarrinho c={c} produtos={produtos} contas={contas} erro={erro} nome={nome} email={email} pagamentosOk={!!ok} />, 422)
 
   if (nome.length < 2) return refazer('Escreva seu nome.')
   if (!emailValido(email)) return refazer('Esse e-mail parece errado.')
   if (email !== email2) return refazer('Os dois e-mails não são iguais. É por ele que os arquivos chegam.')
 
   try {
-    const { destino } = await criarPedido(c.env, c.get('loja'), produtos.map((p) => p.id), { nome, email }, origemVitrine(c))
+    const { destino } = await criarPedido(c.env, c.get('loja'), produtos.map((p) => p.id), { nome, email }, origemVitrine(c), {
+      cupom: lerCupom(c),
+      comPix: f.pagar === 'pix',
+    })
     gravarCarrinho(c, [])
+    gravarCupom(c, '')
     return c.redirect(destino)
   } catch (e) {
     if (e instanceof ErroVenda) return refazer(e.message)
@@ -688,11 +908,29 @@ app.get('/pedido/:token', async (c) => {
     }
   }
   const itens = await itensDoPedido(c.env, pedido.id)
+  const kit = pedido.status === 'pago' ? await extrasDosItens(c.env, itens) : new Map<string, (ArquivoExtra & { baixados: number })[]>()
   const recente = Date.now() - Date.parse(pedido.criado_em) < 3 * 3_600_000
   const esperando = pedido.status === 'pendente'
+  let paraAvaliar: typeof itens = []
+  if (pedido.status === 'pago' && itens.some((i) => i.produto_id)) {
+    const feitas = await c.env.DB.prepare(`SELECT item_id FROM avaliacoes WHERE item_id IN (${itens.map(() => '?').join(',')})`)
+      .bind(...itens.map((i) => i.id))
+      .all<{ item_id: string }>()
+    const ja = new Set(feitas.results.map((f) => f.item_id))
+    paraAvaliar = itens.filter((i) => i.produto_id && !ja.has(i.id))
+  }
 
   return c.html(
-    <Vitrine env={c.env} loja={loja} base={base} meta={{ titulo: `Pedido nº ${pedido.numero}`, indexar: false, atualizar: esperando && recente ? 8 : undefined }} carrinho={lerCarrinho(c).length}>
+    <Vitrine env={c.env} loja={loja} base={base} meta={{
+        titulo: `Pedido nº ${pedido.numero}`,
+        indexar: false,
+        atualizar: esperando && recente ? 8 : undefined,
+        // Compra paga há pouco: conta para o Analytics e o Pixel (uma vez, pelo nº do pedido).
+        eventos:
+          pedido.status === 'pago' && pedido.pago_em && Date.now() - Date.parse(pedido.pago_em) < 6 * 3_600_000
+            ? [{ ga: 'purchase', meta: 'Purchase', valor: pedido.total_centavos, ids: itens.map((i) => i.produto_id ?? i.id), itens: itens.map((i) => ({ id: i.produto_id ?? i.id, nome: i.nome, preco: i.preco_centavos })), unico: pedido.id }]
+            : undefined,
+      }} carrinho={lerCarrinho(c).length}>
       <Bloco>
         <div class="pedido" data-situacao={esperando && recente ? ir(base, `/pedido/${pedido.token}/situacao`) : undefined}>
           {pedido.status === 'pago' && (
@@ -703,29 +941,78 @@ app.get('/pedido/:token', async (c) => {
                 Guarde esta página nos favoritos: ela é o seu acesso aos arquivos. {pedido.email_enviado_em ? `Também mandamos o link para ${pedido.cliente_email}.` : ''}
               </p>
               <ul class="downloads">
-                {itens.map((i) => {
-                  const esgotou = i.limite_downloads != null && i.downloads >= i.limite_downloads
-                  return (
-                    <li>
-                      <div>
-                        <strong>{i.nome}</strong>
-                        <small>
-                          {i.arquivo_nome}
-                          {i.limite_downloads != null ? ` · ${Math.max(0, i.limite_downloads - i.downloads)} de ${i.limite_downloads} downloads restantes` : ''}
-                        </small>
-                      </div>
-                      {esgotou ? (
-                        <span class="nota">Limite atingido. Fale com a loja.</span>
-                      ) : (
-                        <a class="btn btn--pequeno" href={ir(base, `/pedido/${pedido!.token}/baixar/${i.id}`)} rel="nofollow" aria-label={`Baixar ${i.nome}`}>
-                          <Icone d={ICONES.baixar} />
-                          Baixar
-                        </a>
-                      )}
-                    </li>
-                  )
+                {itens.flatMap((i) => {
+                  const extras = kit.get(i.id) ?? []
+                  const restam = (feitos: number) => (i.limite_downloads != null ? ` · ${Math.max(0, i.limite_downloads - feitos)} de ${i.limite_downloads} downloads restantes` : '')
+                  const linha = (o: { titulo: string; nome: string | null; feitos: number; href: string }) => {
+                    const esgotou = i.limite_downloads != null && o.feitos >= i.limite_downloads
+                    return (
+                      <li>
+                        <div>
+                          <strong>{o.titulo}</strong>
+                          <small>
+                            {o.nome}
+                            {restam(o.feitos)}
+                          </small>
+                        </div>
+                        {esgotou ? (
+                          <span class="nota">Limite atingido. Fale com a loja.</span>
+                        ) : (
+                          <a class="btn btn--pequeno" href={o.href} rel="nofollow" aria-label={`Baixar ${o.nome ?? o.titulo}`}>
+                            <Icone d={ICONES.baixar} />
+                            Baixar
+                          </a>
+                        )}
+                      </li>
+                    )
+                  }
+                  const total = extras.length + 1
+                  return [
+                    linha({ titulo: total > 1 ? `${i.nome} · arquivo 1 de ${total}` : i.nome, nome: i.arquivo_nome, feitos: i.downloads, href: ir(base, `/pedido/${pedido!.token}/baixar/${i.id}`) }),
+                    ...extras.map((a, k) =>
+                      linha({ titulo: `${i.nome} · arquivo ${k + 2} de ${total}`, nome: a.arquivo_nome, feitos: a.baixados, href: ir(base, `/pedido/${pedido!.token}/baixar/${i.id}/${a.id}`) }),
+                    ),
+                  ]
                 })}
               </ul>
+              {paraAvaliar.length > 0 && (
+                <section class="avaliar" id="avaliar">
+                  <h2>Conte o que achou</h2>
+                  <p class="pedido__texto">Sua avaliação aparece na página do produto e ajuda outras pessoas a escolher.</p>
+                  {c.req.query('avaliado') === '1' && (
+                    <AvisoLoja tipo="ok" papel="status">
+                      Obrigada pela avaliação!
+                    </AvisoLoja>
+                  )}
+                  {paraAvaliar.map((i) => (
+                    <form method="post" action={ir(base, `/pedido/${pedido!.token}/avaliar/${i.id}`)} class="formulario avaliar__form" data-enviando="Enviando…">
+                      <fieldset>
+                        <legend>{i.nome}</legend>
+                        <div class="avaliar__notas">
+                          {[5, 4, 3, 2, 1].map((n) => (
+                            <label>
+                              <input type="radio" name="nota" value={String(n)} required />
+                              <span>
+                                {'★'.repeat(n)} <small>{NOTAS[n]}</small>
+                              </span>
+                            </label>
+                          ))}
+                        </div>
+                      </fieldset>
+                      <label>
+                        <span>Comentário (opcional)</span>
+                        <textarea name="texto" rows={3} maxlength={1000} placeholder="Usei com a turma do 2º ano e…"></textarea>
+                      </label>
+                      <button class="btn btn--secundario">Enviar avaliação</button>
+                    </form>
+                  ))}
+                </section>
+              )}
+              {paraAvaliar.length === 0 && c.req.query('avaliado') === '1' && (
+                <AvisoLoja tipo="ok" papel="status">
+                  Obrigada pela avaliação!
+                </AvisoLoja>
+              )}
             </>
           )}
           {esperando && (
@@ -771,6 +1058,12 @@ app.get('/pedido/:token', async (c) => {
             <dd>nº {pedido.numero}</dd>
             <dt>Data</dt>
             <dd>{dataHoraBR(pedido.criado_em)}</dd>
+            {descontosDoPedido(pedido).map((l) => (
+                <>
+                  <dt>{l.rotulo}</dt>
+                  <dd>−{reais(l.centavos)}</dd>
+                </>
+              ))}
             <dt>Total</dt>
             <dd>{pedido.total_centavos === 0 ? 'Grátis' : reais(pedido.total_centavos)}</dd>
           </dl>
@@ -837,6 +1130,10 @@ app.get('/pedido/:token/baixar/:item', async (c) => {
     await obj.body.cancel()
     return limiteAtingido(c)
   }
+  return respostaDeArquivo(obj, nome)
+})
+
+function respostaDeArquivo(obj: R2ObjectBody, nome: string | null) {
   const arquivo = (nome ?? 'arquivo').replace(/["\\\r\n]/g, '')
   return new Response(obj.body, {
     headers: {
@@ -848,6 +1145,72 @@ app.get('/pedido/:token/baixar/:item', async (c) => {
       'X-Robots-Tag': 'noindex',
     },
   })
+}
+
+/** Os arquivos a mais de cada item comprado, com quantas vezes cada um já foi baixado. */
+async function extrasDosItens(env: Env, itens: PedidoItem[]): Promise<Map<string, (ArquivoExtra & { baixados: number })[]>> {
+  const m = new Map<string, (ArquivoExtra & { baixados: number })[]>()
+  const comProduto = itens.filter((i) => i.produto_id)
+  if (!comProduto.length) return m
+  const r = await env.DB.prepare(
+    `SELECT a.*, i.id AS item_id, COALESCE(d.downloads, 0) AS baixados
+       FROM pedido_itens i JOIN produto_arquivos a ON a.produto_id = i.produto_id
+       LEFT JOIN downloads_extras d ON d.item_id = i.id AND d.arquivo_id = a.id
+      WHERE i.id IN (${comProduto.map(() => '?').join(',')})
+      ORDER BY a.ordem, a.criado_em`,
+  )
+    .bind(...comProduto.map((i) => i.id))
+    .all<ArquivoExtra & { baixados: number; item_id: string }>()
+  for (const a of r.results) m.set(a.item_id, [...(m.get(a.item_id) ?? []), a])
+  return m
+}
+
+const NOTAS: Record<number, string> = { 5: 'Amei', 4: 'Gostei', 3: 'Razoável', 2: 'Não gostei', 1: 'Ruim' }
+
+// Só quem comprou avalia: o link do pedido é a prova. Uma avaliação por item.
+app.post('/pedido/:token/avaliar/:item', async (c) => {
+  const loja = c.get('loja')
+  const base = c.get('base')
+  const pedido = await pedidoPorToken(c.env, loja.id, c.req.param('token'))
+  if (!pedido || pedido.status !== 'pago') return naoEncontrado(c)
+  const item = await c.env.DB.prepare('SELECT * FROM pedido_itens WHERE id = ? AND pedido_id = ?').bind(c.req.param('item'), pedido.id).first<PedidoItem>()
+  if (!item?.produto_id) return naoEncontrado(c)
+  const f = await c.req.parseBody()
+  const nota = Math.round(Number(f.nota))
+  if (!(nota >= 1 && nota <= 5)) return c.redirect(ir(base, `/pedido/${pedido.token}#avaliar`))
+  const texto = campo(f.texto, 1000).replace(/\s+\n/g, '\n')
+  await c.env.DB.prepare(
+    `INSERT INTO avaliacoes (id, loja_id, produto_id, item_id, nome, nota, texto, criado_em) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+     ON CONFLICT (item_id) DO NOTHING`,
+  )
+    .bind(gerarId(), loja.id, item.produto_id, item.id, nomePublico(pedido.cliente_nome), nota, texto, new Date().toISOString())
+    .run()
+  return c.redirect(ir(base, `/pedido/${pedido.token}?avaliado=1#avaliar`))
+})
+
+// Arquivo a mais de um kit. O limite de downloads vale para cada arquivo.
+app.get('/pedido/:token/baixar/:item/:arquivo', async (c) => {
+  const loja = c.get('loja')
+  const pedido = await pedidoPorToken(c.env, loja.id, c.req.param('token'))
+  if (!pedido || pedido.status !== 'pago') return naoEncontrado(c)
+  const item = await c.env.DB.prepare('SELECT * FROM pedido_itens WHERE id = ? AND pedido_id = ?').bind(c.req.param('item'), pedido.id).first<PedidoItem>()
+  if (!item?.produto_id) return naoEncontrado(c)
+  const a = await c.env.DB.prepare('SELECT * FROM produto_arquivos WHERE id = ? AND produto_id = ?').bind(c.req.param('arquivo'), item.produto_id).first<ArquivoExtra>()
+  if (!a) return naoEncontrado(c)
+  const obj = await c.env.ARQUIVOS.get(a.arquivo_key)
+  if (!obj) return telaMensagem(c, 'Arquivo indisponível', 'O arquivo não está disponível agora. Fale com a loja informando o número do pedido.', 404)
+  // Conta e confere o limite numa operação só, como no arquivo principal.
+  const conta = await c.env.DB.prepare(
+    `INSERT INTO downloads_extras (item_id, arquivo_id, downloads) VALUES (?1, ?2, 1)
+       ON CONFLICT (item_id, arquivo_id) DO UPDATE SET downloads = downloads + 1 WHERE ?3 IS NULL OR downloads < ?3`,
+  )
+    .bind(item.id, a.id, item.limite_downloads)
+    .run()
+  if (!conta.meta.changes) {
+    await obj.body.cancel()
+    return limiteAtingido(c)
+  }
+  return respostaDeArquivo(obj, a.arquivo_nome)
 })
 
 // ── meus pedidos (sem senha: o link vai para o e-mail) ─────────────────────

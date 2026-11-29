@@ -636,3 +636,27 @@ hr { border: 0; border-top: 1px solid var(--borda); margin: 0; }
   .ajuda__botao { width: 3.25rem; height: 3.25rem; }
 }
 @media print { .ajuda { display: none; } }
+
+/* descontos, clientes, avaliações: lista com informação à esquerda e ações à direita */
+.lista-descontos { list-style: none; margin: 0; padding: 0; }
+.lista-descontos > li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--e-3); padding: var(--e-4) 0; border-bottom: 1px solid var(--borda); }
+.lista-descontos > li:first-child { padding-top: 0; }
+.lista-descontos > li:last-child { border-bottom: 0; }
+.lista-descontos__info { display: grid; gap: var(--e-1); min-width: 0; flex: 1 1 16rem; }
+.lista-descontos__info strong { display: flex; flex-wrap: wrap; align-items: center; gap: var(--e-2); font-weight: var(--peso-forte); overflow-wrap: anywhere; }
+.lista-descontos__info small { color: var(--texto-3); font-size: var(--t-2); }
+.lista-descontos__info p { color: var(--texto-2); font-size: var(--t-3); overflow-wrap: anywhere; }
+.subtitulo-cartao { font-size: var(--t-4); font-weight: var(--peso-forte); }
+.estrelas-painel { color: #b7791f; letter-spacing: .05em; }
+
+/* relatórios */
+.barras { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--e-2); }
+.barras li { display: grid; grid-template-columns: 3.5rem 1fr auto; align-items: center; gap: var(--e-3); font-size: var(--t-3); }
+.barras__mes { color: var(--texto-3); }
+.barras__trilho { height: .625rem; border-radius: 999px; background: var(--fundo-2); overflow: hidden; }
+.barras__trilho span { display: block; height: 100%; min-width: 2px; border-radius: 999px; background: var(--marca); }
+.barras__valor { font-variant-numeric: tabular-nums; white-space: nowrap; text-align: right; }
+.barras__valor small { color: var(--texto-3); }
+@media (max-width: 639px) { .barras li { grid-template-columns: 3rem 1fr; } .barras__valor { grid-column: 2; text-align: left; } }
+.grade-relatorio { display: grid; gap: var(--e-6); grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr)); }
+.lista-marcadores { display: grid; gap: var(--e-3); }
