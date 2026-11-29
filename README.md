@@ -378,6 +378,10 @@ node ferramentas/importar-loja.mjs --loja kiwi --origem ../app.lojadokiwi --simu
 node ferramentas/importar-loja.mjs --loja kiwi --origem ../app.lojadokiwi --remote
 ```
 
+Sem nada no computador: **Actions → Importar loja → Run workflow**
+(`.github/workflows/importar-loja.yml`) roda o mesmo script com os secrets da
+Cloudflare da publicação. Comece com *simular* ligado e veja o log.
+
 Crie a loja pelo cadastro antes. O PDF vem de `fabrica/saida/`; se não estiver
 lá, com `--remote` ele é baixado do cofre antigo (`lojadokiwi-produtos`).
 `--so <id>` importa um produto só, e `--local` grava no banco do `npm run dev`.

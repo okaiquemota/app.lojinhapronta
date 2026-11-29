@@ -1,0 +1,60 @@
+# Importa os produtos próprios de uma loja feita pela fábrica (repo
+# app.lojadokiwi) para a loja dela aqui, sem precisar de nada no computador:
+# usa os mesmos secrets da Cloudflare da publicação. Os PDFs vêm do cofre
+# antigo (bucket lojadokiwi-produtos). Ver README, "Importar a Loja do Kiwi".
+#
+# Rodar: Actions → Importar loja → Run workflow. Comece com "simular" ligado.
+name: Importar loja
+
+on:
+  workflow_dispatch:
+    inputs:
+      loja:
+        description: Endereço da loja na Lojinha Pronta
+        default: kiwi
+        required: true
+      origem:
+        description: Repositório da fábrica
+        default: okaiquemota/app.lojadokiwi
+        required: true
+      so:
+        description: Só este produto (id da fábrica). Vazio = todos
+        required: false
+      simular:
+        description: Só mostrar o que faria, sem gravar nada
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: importar-loja
+
+jobs:
+  importar:
+    runs-on: ubuntu-latest
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: ${{ inputs.origem }}
+          path: .origem
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Importar
+        env:
+          LOJA: ${{ inputs.loja }}
+          SO: ${{ inputs.so }}
+          SIMULAR: ${{ inputs.simular }}
+        run: |
+          args=(--loja "$LOJA" --origem .origem --remote)
+          if [ -n "$SO" ]; then args+=(--so "$SO"); fi
+          if [ "$SIMULAR" = "true" ]; then args+=(--simular); fi
+          node ferramentas/importar-loja.mjs "${args[@]}"
