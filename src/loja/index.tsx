@@ -33,6 +33,13 @@ app.use('*', async (c, next) => {
   const dominio = c.req.header('x-lp-dominio')
   const loja = slug ? await lojaPorSlug(c.env, slug) : dominio ? await lojaPorDominio(c.env, dominio) : null
   if (!loja) return c.html(<NaoExiste env={c.env} />, 404)
+
+  // Com domínio próprio pronto, o subdomínio (e o /loja/<slug>) leva para ele:
+  // um endereço só para o Google e para a compradora.
+  if (slug && loja.dominio && loja.dominio_status === 'ativo' && (c.req.method === 'GET' || c.req.method === 'HEAD')) {
+    const u = new URL(c.req.url)
+    return c.redirect(`https://${loja.dominio}${u.pathname}${u.search}`, 301)
+  }
   c.set('loja', loja)
   c.set('base', c.req.header('x-lp-base') ?? '')
 

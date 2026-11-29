@@ -67,15 +67,70 @@ export function resolverHost(hostname: string, env: Env): AlvoLoja | null {
   return { dominio: h, base: '' }
 }
 
+type LojaEndereco = Pick<Loja, 'slug' | 'dominio'> & { dominio_status?: Loja['dominio_status'] }
+
+/** O domínio próprio só vira o endereço da loja depois de pronto (apontado e com certificado). */
+function dominioNoAr(loja: LojaEndereco): string | null {
+  return loja.dominio && loja.dominio_status === 'ativo' ? loja.dominio : null
+}
+
 /** Endereço público da loja, para mostrar no painel e mandar em e-mail. */
-export function urlDaLoja(env: Env, loja: Pick<Loja, 'slug' | 'dominio'>): string {
-  if (loja.dominio) return `https://${loja.dominio}`
+export function urlDaLoja(env: Env, loja: LojaEndereco): string {
+  const d = dominioNoAr(loja)
+  if (d) return `https://${d}`
   if (env.SUBDOMINIOS_ATIVOS === 'sim') return `https://${loja.slug}.${env.DOMINIO_RAIZ}`
   return `${env.APP_URL}/loja/${loja.slug}`
 }
 
 /** Como o endereço aparece escrito (sem https://). */
-export function enderecoVisivel(env: Env, loja: Pick<Loja, 'slug' | 'dominio'>): string {
-  if (loja.dominio) return loja.dominio
+export function enderecoVisivel(env: Env, loja: LojaEndereco): string {
+  const d = dominioNoAr(loja)
+  if (d) return d
   return `${loja.slug}.${env.DOMINIO_RAIZ}`
+}
+
+// Segundo nível usado no Brasil e em alguns vizinhos: "lojadaana.com.br" é a
+// raiz do domínio, não um subdomínio de "com.br".
+const SEGUNDO_NIVEL = new Set(
+  `com.br net.br org.br art.br blog.br app.br dev.br eco.br eng.br ind.br inf.br tec.br pro.br adv.br arq.br med.br psi.br
+   esp.br etc.br log.br rec.br srv.br tur.br tv.br wiki.br emp.br edu.br
+   com.pt co.uk com.ar com.mx com.co`.split(/\s+/).filter(Boolean),
+)
+
+/** "lojadaana.com.br" → true; "www.lojadaana.com.br" → false. */
+export function ehRaizDoDominio(d: string): boolean {
+  const partes = d.split('.')
+  if (partes.length === 2) return true
+  return partes.length === 3 && SEGUNDO_NIVEL.has(partes.slice(1).join('.'))
+}
+
+/**
+ * Limpa o que a lojista digitou e devolve o domínio a cadastrar, ou o erro.
+ * A raiz (lojadaana.com.br) vira www.lojadaana.com.br: a raiz não aceita
+ * CNAME na maioria dos provedores (Registro.br incluso), o www aceita.
+ */
+export function normalizarDominio(entrada: string, env: Pick<Env, 'DOMINIO_RAIZ'>): { dominio: string } | { erro: string } {
+  let d = entrada.trim().toLowerCase()
+  d = d.replace(/^[a-z]+:\/\//, '').replace(/[/?#].*$/, '').replace(/:\d+$/, '').replace(/\.$/, '')
+  if (!d) return { erro: 'Digite o domínio, por exemplo www.sualoja.com.br.' }
+  if (d.length > 253) return { erro: 'Esse domínio é comprido demais.' }
+  if (/^[\d.]+$/.test(d)) return { erro: 'Use o nome do domínio, não um número de IP.' }
+  const partes = d.split('.')
+  const rotuloOk = (r: string) => /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/.test(r)
+  if (partes.length < 2 || !partes.every(rotuloOk) || !/^[a-z]{2,}$/.test(partes[partes.length - 1]!)) {
+    return { erro: 'Esse domínio parece errado. Escreva só o endereço, por exemplo www.sualoja.com.br, sem acento nem espaço.' }
+  }
+  const raiz = env.DOMINIO_RAIZ.toLowerCase()
+  if (d === raiz || d.endsWith(`.${raiz}`)) return { erro: 'Esse já é um endereço da Lojinha Pronta. Use um domínio seu.' }
+  if (ehRaizDoDominio(d)) d = `www.${d}`
+  return { dominio: d }
+}
+
+/** O que vai no campo "Nome" do registro CNAME: "www" em www.lojadaana.com.br. */
+export function nomeDoRegistro(dominio: string): string {
+  const partes = dominio.split('.')
+  for (let i = 1; i < partes.length; i++) {
+    if (ehRaizDoDominio(partes.slice(i).join('.'))) return partes.slice(0, i).join('.')
+  }
+  return partes[0]!
 }

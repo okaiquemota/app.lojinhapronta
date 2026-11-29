@@ -5,7 +5,8 @@
 import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { centavosDeTexto, centavosParaCampo, emailValido, normalizarWhatsapp, reais, slugificar, tamanhoArquivo, whatsappVisivel } from '../src/lib/formato'
-import { resolverHost, slugDoNome, slugValido, urlDaLoja } from '../src/lib/dominio'
+import { enderecoVisivel, nomeDoRegistro, normalizarDominio, resolverHost, slugDoNome, slugValido, urlDaLoja } from '../src/lib/dominio'
+import { consultarHostname, criarHostname, hostnameAtivo, usarCloudflareDeTeste } from '../src/lib/cloudflare'
 import { situacao, situacaoDaAssinatura } from '../src/lib/lojas'
 import { abrirAssinado, assinar, cifrar, conferirSenha, decifrar, hashSenha } from '../src/lib/seguranca'
 import { resumir } from '../src/lib/texto'
@@ -102,7 +103,10 @@ describe('endereço da loja', () => {
   })
   it('monta o link público', () => {
     assert.equal(urlDaLoja(env, { slug: 'kiwi', dominio: null }), 'https://kiwi.lojinhapronta.com.br')
-    assert.equal(urlDaLoja(env, { slug: 'kiwi', dominio: 'kiwi.com.br' }), 'https://kiwi.com.br')
+    assert.equal(urlDaLoja(env, { slug: 'kiwi', dominio: 'www.kiwi.com.br', dominio_status: 'ativo' }), 'https://www.kiwi.com.br')
+    // Pendente: os links continuam no subdomínio até a Cloudflare confirmar.
+    assert.equal(urlDaLoja(env, { slug: 'kiwi', dominio: 'www.kiwi.com.br', dominio_status: 'pendente' }), 'https://kiwi.lojinhapronta.com.br')
+    assert.equal(enderecoVisivel(env, { slug: 'kiwi', dominio: 'www.kiwi.com.br', dominio_status: 'pendente' }), 'kiwi.lojinhapronta.com.br')
     assert.equal(urlDaLoja({ ...env, SUBDOMINIOS_ATIVOS: 'nao' }, { slug: 'kiwi', dominio: null }), 'https://app.lojinhapronta.com.br/loja/kiwi')
   })
 })
@@ -184,5 +188,72 @@ describe('endereço automático no cadastro', () => {
     assert.equal(slugDoNome('Bo'), 'loja-bo')
     assert.equal(slugDoNome('app'), 'loja-app')
     assert.equal(slugDoNome('!!!'), 'minha-loja')
+  })
+})
+
+describe('domínio próprio', () => {
+  const ok = (e: string) => {
+    const r = normalizarDominio(e, env)
+    assert.ok('dominio' in r, `${e}: ${'erro' in r ? r.erro : ''}`)
+    return r.dominio
+  }
+  const erro = (e: string) => assert.ok('erro' in normalizarDominio(e, env), e)
+
+  it('limpa o que a lojista digita e põe www na raiz', () => {
+    assert.equal(ok('lojadaana.com.br'), 'www.lojadaana.com.br')
+    assert.equal(ok('  https://WWW.LojaDaAna.com.br/produtos?x=1 '), 'www.lojadaana.com.br')
+    assert.equal(ok('lojadaana.com'), 'www.lojadaana.com')
+    assert.equal(ok('loja.anaprofessora.com.br'), 'loja.anaprofessora.com.br')
+    assert.equal(ok('lojadaana.com.br.'), 'www.lojadaana.com.br')
+  })
+
+  it('recusa domínio inválido ou da própria plataforma', () => {
+    erro('')
+    erro('lojadaana')
+    erro('loja da ana.com.br')
+    erro('lojadeção.com.br')
+    erro('192.168.0.1')
+    erro('-loja.com.br')
+    erro('kiwi.lojinhapronta.com.br')
+    erro('lojinhapronta.com.br')
+  })
+
+  it('diz o nome do registro CNAME', () => {
+    assert.equal(nomeDoRegistro('www.lojadaana.com.br'), 'www')
+    assert.equal(nomeDoRegistro('loja.anaprofessora.com.br'), 'loja')
+    assert.equal(nomeDoRegistro('www.lojadaana.com'), 'www')
+  })
+
+  it('conversa com a Cloudflare: reaproveita duplicado e trata 404', async () => {
+    const original = globalThis.fetch
+    const chamadas: string[] = []
+    globalThis.fetch = (async (url: string, init?: RequestInit) => {
+      chamadas.push(`${init?.method ?? 'GET'} ${url}`)
+      const json = (corpo: unknown, status = 200) => new Response(JSON.stringify(corpo), { status })
+      if (init?.method === 'POST') return json({ success: false, errors: [{ code: 1406, message: 'Duplicate custom hostname found.' }], result: null }, 409)
+      if (url.includes('?hostname=')) return json({ success: true, result: [{ id: 'h1', hostname: 'www.lojadaana.com.br', status: 'active', ssl: { status: 'active' } }] })
+      return json({ success: false, errors: [{ code: 1436, message: 'Custom hostname not found' }], result: null }, 404)
+    }) as typeof fetch
+    try {
+      usarCloudflareDeTeste('https://cf.teste/v4')
+      const e = { ...env, CF_ZONE_ID: 'z1', CF_API_TOKEN: 't' } as Env
+      const h = await criarHostname(e, 'www.lojadaana.com.br')
+      assert.equal(h.id, 'h1')
+      assert.ok(hostnameAtivo(h))
+      assert.equal(await consultarHostname(e, 'sumiu'), null)
+      assert.deepEqual(chamadas, [
+        'POST https://cf.teste/v4/zones/z1/custom_hostnames',
+        'GET https://cf.teste/v4/zones/z1/custom_hostnames?hostname=www.lojadaana.com.br',
+        'GET https://cf.teste/v4/zones/z1/custom_hostnames/sumiu',
+      ])
+    } finally {
+      globalThis.fetch = original
+    }
+  })
+
+  it('só está pronto com o domínio e o certificado ativos', () => {
+    assert.ok(!hostnameAtivo({ id: 'x', hostname: 'a', status: 'active', ssl: { status: 'pending_validation' } }))
+    assert.ok(!hostnameAtivo({ id: 'x', hostname: 'a', status: 'pending', ssl: { status: 'active' } }))
+    assert.ok(!hostnameAtivo(null))
   })
 })

@@ -221,7 +221,9 @@ export function rotasLoja(app: AppPainel) {
         <Cartao titulo="Loja no ar">
           <dl class="dados">
             <dt>Endereço</dt>
-            <dd>{enderecoVisivel(c.env, l)}</dd>
+            <dd>
+              {enderecoVisivel(c.env, l)} · <a href="/painel/dominio">{l.dominio ? 'Domínio próprio' : 'Usar domínio próprio'}</a>
+            </dd>
           </dl>
           <Marcador nome="aberta" marcado={!!l.aberta} rotulo="Loja aberta" ajuda="Desmarcada, a vitrine mostra “voltamos logo” e ninguém compra. Quem já comprou continua baixando." />
         </Cartao>

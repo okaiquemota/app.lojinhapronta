@@ -8,6 +8,8 @@ export type Env = {
   EMAIL_REMETENTE: string
   DIAS_TESTE: string
   SUBDOMINIOS_ATIVOS: string
+  /** Domínio próprio (Cloudflare for SaaS): para onde a lojista aponta o CNAME, e a zona. */
+  DOMINIO_ALVO?: string
 
   // segredos (wrangler secret put)
   SEGREDO_APP: string
@@ -26,6 +28,10 @@ export type Env = {
   /** Só desenvolvimento: Mercado Pago e Stripe de mentira em http://127.0.0.1:porta */
   MP_API_TESTE?: string
   STRIPE_API_TESTE?: string
+  CF_API_TESTE?: string
+  /** Domínio próprio: id da zona de DOMINIO_RAIZ e token com "SSL and Certificates: Edit" nela. */
+  CF_ZONE_ID?: string
+  CF_API_TOKEN?: string
 }
 
 export type Usuario = {
@@ -44,6 +50,8 @@ export type Plano = {
   /** MB por arquivo à venda. NULL = teto técnico (src/lib/limites.ts). */
   limite_arquivo_mb: number | null
   taxa_venda: number
+  /** 1 = o plano permite domínio próprio. */
+  dominio_proprio: number
   recursos: string
   ordem: number
   ativo: number
@@ -54,6 +62,9 @@ export type Loja = {
   dono_id: string
   slug: string
   dominio: string | null
+  /** 'pendente' até a Cloudflare confirmar o apontamento; 'ativo' depois. */
+  dominio_status: 'pendente' | 'ativo' | null
+  dominio_cf_id: string | null
   nome: string
   descricao: string
   cor_marca: string

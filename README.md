@@ -15,7 +15,7 @@ As páginas legais e o visual da vitrine vieram de lá.
                      ┌──────────── Cloudflare Worker "lojinha-pronta" ────────────┐
 app.lojinhapronta… ──┤  painel da lojista · cadastro · plano · avisos do MP        │
 kiwi.lojinhapronta… ─┤  vitrine da loja "kiwi"                                     │──► D1 (banco)
-dominiodela.com.br ──┤  vitrine com domínio próprio (próximo passo)                │──► R2 (fotos e PDFs)
+dominiodela.com.br ──┤  vitrine com domínio próprio (plano Profissional)           │──► R2 (fotos e PDFs)
                      └─────────────────────────────────────────────────────────────┘
 ```
 
@@ -276,6 +276,30 @@ o DNS do Registro.br.
 6. Atualize para o novo `APP_URL` a URL do webhook no Stripe e a de
    redirecionamento no Mercado Pago.
 
+### 6. Domínio próprio das lojas
+
+A lojista do plano Profissional conecta `www.lojadela.com.br` em **Dados da
+loja → Usar domínio próprio**. Ela cria um CNAME apontando para
+`lojas.lojinhapronta.com.br`; a Cloudflare confere, emite o certificado e manda
+o tráfego para o Worker pela rota `*/*`. Grátis até 100 domínios, depois
+US$ 0,10 por domínio por mês. Configuração, uma vez só:
+
+1. DNS de `lojinhapronta.com.br`: registro **AAAA**, nome **`lojas`**, IPv6
+   **`100::`**, **nuvem laranja**.
+2. **SSL/TLS → Custom Hostnames**: ative o Cloudflare for SaaS (pede cartão
+   cadastrado, mesmo no grátis) e em **Fallback Origin** coloque
+   `lojas.lojinhapronta.com.br`.
+3. **Meu perfil → API Tokens → Create Token → Custom token**: permissão
+   *Zone → SSL and Certificates → Edit*, recurso *Zone →
+   lojinhapronta.com.br*.
+4. No Worker (**Settings → Variables and Secrets**), dois segredos:
+   `CF_API_TOKEN` (o token acima) e `CF_ZONE_ID` (o *Zone ID* que aparece na
+   página inicial do domínio, coluna da direita).
+
+Sem os dois segredos, a tela do painel mostra "em breve". Um cron diário
+confere os domínios pendentes e desliga o de quem saiu do plano Profissional
+(coluna `planos.dominio_proprio`).
+
 ### Plano do Cloudflare
 
 O plano grátis de Workers limita cada requisição a 10 ms de processamento, e
@@ -327,9 +351,6 @@ curl -X POST http://127.0.0.1:9998/_completar -H 'Content-Type: application/json
 
 ## Próximos passos
 
-- **Domínio próprio por loja** (`lojadaana.com.br`): Cloudflare for SaaS,
-  grátis até 100 domínios. O banco e o roteamento já esperam por isso
-  (`lojas.dominio`), falta a tela.
 - **Atualizar a landing** (lojinhapronta.com.br), que ainda vende o serviço
   feito à mão por R$ 597, para levar ao cadastro.
 - **Trazer a Loja do Kiwi** para cá: os produtos dela já estão no catálogo do

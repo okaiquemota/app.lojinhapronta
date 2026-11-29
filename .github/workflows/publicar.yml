@@ -64,7 +64,7 @@ jobs:
         continue-on-error: true
         run: |
           lista=$(npx wrangler secret list --format json)
-          for nome in SEGREDO_APP TURNSTILE_SECRET ADMIN_EMAILS STRIPE_SECRET_KEY STRIPE_WEBHOOK_SECRET RESEND_API_KEY MP_CLIENT_ID MP_CLIENT_SECRET; do
+          for nome in SEGREDO_APP TURNSTILE_SECRET ADMIN_EMAILS STRIPE_SECRET_KEY STRIPE_WEBHOOK_SECRET RESEND_API_KEY MP_CLIENT_ID MP_CLIENT_SECRET CF_ZONE_ID CF_API_TOKEN; do
             if echo "$lista" | grep -q "\"$nome\""; then
               echo "ok: $nome"
             else
