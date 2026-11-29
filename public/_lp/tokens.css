@@ -68,12 +68,12 @@
   /* cor: neutros (todos os textos passam no AA, 4,5:1, inclusive em --fundo-2) */
   --texto: #15191c;
   --texto-2: #4a535a;
-  --texto-3: #646d74;
-  --fundo: #f6f6f4;
-  --fundo-2: #efefec;
-  --superficie: #ffffff;
-  --borda: #e6e5e1;
-  --borda-forte: #d3d1cb;
+  --texto-3: #5f686f;
+  --fundo: #fbf5ec;          /* creme: o fundo da página nunca é branco puro */
+  --fundo-2: #f3e9d9;
+  --superficie: #ffffff;     /* branco: cartões e campos, que se destacam do creme */
+  --borda: #ecdfcb;
+  --borda-forte: #dccab0;
 
   /* cor: marca ------------------------------------------------------------ */
   --marca: #124559;          /* petróleo */
@@ -81,6 +81,16 @@
   --acento: #cf3f2b;         /* coral: só a ação principal */
   --acento-forte: #b83422;
   --sobre-acento: #ffffff;
+
+  /* cor: apoio. As quatro cores da casa (petróleo, coral, amarelo, verde-água)
+     se revezam em ícones, passos, números e grupos. Cor forte só em detalhe
+     (ícone, barra, item ativo); em área grande, só a versão clara. */
+  --sol: #f2b705;            /* amarelo: só em fundo ou barra, nunca em texto */
+  --sobre-sol: #15191c;
+  --agua: #11806f;           /* verde-água (4,8:1 com texto branco) */
+  --pessego-claro: #fde7d9;  /* capa da apresentação */
+  --agua-claro: #dcefec;     /* seção de destaque da apresentação */
+  --sol-claro: #fcefc4;      /* faixa de teste grátis, chamada final */
 
   /* cor: estado ----------------------------------------------------------- */
   --ok: #13693f;

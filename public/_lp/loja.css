@@ -8,6 +8,8 @@
   --marca-tinta: color-mix(in srgb, var(--marca) 6%, var(--superficie));
   --marca-tinta-2: color-mix(in srgb, var(--marca) 12%, var(--superficie));
   --marca-linha: color-mix(in srgb, var(--marca) 35%, var(--borda));
+  --marca-fundo: color-mix(in srgb, var(--marca) 6%, var(--superficie));   /* fundo da página */
+  --marca-capa: color-mix(in srgb, var(--marca) 18%, var(--superficie));   /* chamada da home */
   --whatsapp: #25d366;        /* cor da marca do WhatsApp */
   --sobre-whatsapp: #0b3d20;  /* texto sobre ela (6,2:1; o branco não passa) */
   --anel-loja: 0 0 0 3px color-mix(in srgb, var(--marca) 28%, transparent);
@@ -18,7 +20,7 @@ body {
   font-size: var(--t-4);
   line-height: var(--lh-texto);
   color: var(--texto);
-  background: var(--superficie);
+  background: var(--marca-fundo);
 }
 a { color: var(--marca); text-underline-offset: 3px; }
 h1, h2, h3 { margin: 0; color: var(--texto); line-height: var(--lh-titulo); letter-spacing: var(--tracking-titulo); font-weight: var(--peso-forte); }
@@ -43,7 +45,7 @@ p { margin: 0; }
 /* ── cabeçalho ────────────────────────────────────────────────────────── */
 .cabecalho {
   position: sticky; top: 0; z-index: 20;
-  background: color-mix(in srgb, var(--superficie) 92%, transparent);
+  background: color-mix(in srgb, var(--superficie) 94%, transparent);
   backdrop-filter: saturate(1.4) blur(12px); -webkit-backdrop-filter: saturate(1.4) blur(12px);
   border-bottom: 1px solid var(--borda);
 }
@@ -99,7 +101,7 @@ p { margin: 0; }
 .chamada {
   display: grid; justify-items: start; gap: var(--e-4);
   padding: clamp(var(--e-10), 8vw, var(--e-24)) clamp(var(--e-6), 6vw, var(--e-16));
-  border-radius: var(--r-4); background: var(--marca-tinta);
+  border-radius: var(--r-4); background: var(--marca-capa);
 }
 .chamada h1 { max-width: 18ch; color: var(--marca); font-size: var(--t-8); line-height: 1.1; letter-spacing: -.025em; }
 .chamada p { max-width: 40ch; color: var(--texto-2); font-size: var(--t-5); }
@@ -152,8 +154,8 @@ p { margin: 0; }
 .categorias { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 14rem), 1fr)); grid-auto-rows: 1fr; gap: var(--e-3); }
 .categorias a {
   display: flex; align-items: center; gap: var(--e-3); height: 100%;
-  padding: var(--e-4) var(--e-5); border: 1px solid var(--borda); border-radius: var(--r-3);
-  color: var(--texto); text-decoration: none;
+  padding: var(--e-4) var(--e-5); border: 1px solid var(--borda); border-left: 4px solid var(--destaque); border-radius: var(--r-3);
+  background: var(--superficie); color: var(--texto); text-decoration: none;
   transition: border-color var(--duracao) var(--curva), background-color var(--duracao) var(--curva);
 }
 .categorias a:hover { border-color: var(--marca-linha); background: var(--marca-tinta); }
