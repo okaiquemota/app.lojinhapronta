@@ -8,7 +8,7 @@ import type { Context } from 'hono'
 import { getCookie, setCookie } from 'hono/cookie'
 import { raw } from 'hono/html'
 import type { Categoria, Env, Loja, Pedido, Produto, VarsLoja } from '../tipos'
-import { AvisoLoja, Bloco, CapaProduto, CartaoProduto, CoresDaLoja, Garantias, ICONES, Icone, IconeZap, Preco, Vitrine, ir, type Meta } from './layout'
+import { AvisoLoja, Bloco, CapaProduto, CartaoProduto, ComoFunciona, CoresDaLoja, ICONES, Icone, IconeZap, Preco, SetasTrilho, Trilho, Vitrine, ir, type Meta } from './layout'
 import { urlEstatico } from '../estaticos'
 import { Contato, Privacidade, Reembolso, Termos } from './legal'
 import { TextoRico, resumir } from '../lib/texto'
@@ -134,7 +134,15 @@ function gravarCarrinho(c: C, ids: string[]) {
   })
 }
 
-async function categorias(c: C): Promise<Categoria[]> {
+// Uma consulta por página: o menu e a home pedem as mesmas categorias.
+const categoriasDaPagina = new WeakMap<object, Promise<Categoria[]>>()
+function categorias(c: C): Promise<Categoria[]> {
+  let p = categoriasDaPagina.get(c)
+  if (!p) categoriasDaPagina.set(c, (p = buscarCategorias(c)))
+  return p
+}
+
+async function buscarCategorias(c: C): Promise<Categoria[]> {
   const r = await c.env.DB.prepare(
     `SELECT k.* FROM categorias k WHERE k.loja_id = ?
        AND EXISTS (SELECT 1 FROM produtos p WHERE p.categoria_id = k.id AND p.ativo = 1 AND p.arquivado = 0)
@@ -147,11 +155,12 @@ async function categorias(c: C): Promise<Categoria[]> {
 
 const VITRINE = 'loja_id = ? AND ativo = 1 AND arquivado = 0'
 
-function pagina(c: C, meta: Meta, conteudo: any, status = 200) {
+async function pagina(c: C, meta: Meta, conteudo: any, status = 200) {
   const loja = c.get('loja')
   const s = situacao(loja)
+  const cats = await categorias(c).catch(() => [])
   return c.html(
-    <Vitrine env={c.env} loja={loja} base={c.get('base')} meta={{ ...meta, indexar: meta.indexar !== false && s.noAr }} carrinho={lerCarrinho(c).length}>
+    <Vitrine env={c.env} loja={loja} base={c.get('base')} meta={{ ...meta, indexar: meta.indexar !== false && s.noAr }} carrinho={lerCarrinho(c).length} categorias={cats}>
       {conteudo}
     </Vitrine>,
     status as any,
@@ -163,16 +172,16 @@ function pagina(c: C, meta: Meta, conteudo: any, status = 200) {
 app.get('/', async (c) => {
   const loja = c.get('loja')
   const base = c.get('base')
-  const [cats, novidades] = await Promise.all([
+  const [cats, todos] = await Promise.all([
     categorias(c),
-    c.env.DB.prepare(`SELECT * FROM produtos WHERE ${VITRINE} ORDER BY destaque DESC, criado_em DESC LIMIT 12`).bind(loja.id).all<Produto>(),
+    c.env.DB.prepare(`SELECT * FROM produtos WHERE ${VITRINE} ORDER BY destaque DESC, criado_em DESC LIMIT 200`).bind(loja.id).all<Produto>(),
   ])
+  const produtos = todos.results
+  const destaques = produtos.filter((p) => p.destaque)
+  const vitrine = (destaques.length ? destaques : produtos).slice(0, 12)
+  const porCategoria = new Map<string, Produto[]>()
+  for (const p of produtos) if (p.categoria_id) porCategoria.set(p.categoria_id, [...(porCategoria.get(p.categoria_id) ?? []), p])
   const linkBanner = loja.banner_link ? (loja.banner_link.startsWith('/') ? ir(base, loja.banner_link) : loja.banner_link) : ir(base, '/produtos')
-  const contagem = new Map<string, number>()
-  if (cats.length) {
-    const r = await c.env.DB.prepare(`SELECT categoria_id, COUNT(*) AS n FROM produtos WHERE ${VITRINE} GROUP BY categoria_id`).bind(loja.id).all<{ categoria_id: string; n: number }>()
-    for (const x of r.results) contagem.set(x.categoria_id, x.n)
-  }
 
   return pagina(
     c,
@@ -206,32 +215,21 @@ app.get('/', async (c) => {
         </section>
       )}
 
-      {cats.length > 0 && (
-        <Bloco titulo="Categorias">
-          <ul class="categorias">
-            {cats.map((k) => (
-              <li>
-                <a href={ir(base, `/categoria/${k.slug}`)}>
-                  <strong>{k.nome}</strong>
-                  <span>
-                    {contagem.get(k.id) ?? 0}
-                    <span class="sr-only"> produtos</span>
-                  </span>
-                  <Icone d={ICONES.seguir} />
-                </a>
-              </li>
-            ))}
-          </ul>
-        </Bloco>
-      )}
-
-      {novidades.results.length ? (
-        <Bloco titulo="Novidades" acao={<a href={ir(base, '/produtos')}>Ver todos</a>}>
-          <ul class="grade">
-            {novidades.results.map((p) => (
+      {vitrine.length ? (
+        <Bloco
+          titulo={destaques.length ? 'Mais vendidos' : 'Novidades'}
+          acao={
+            <span class="bloco__acoes">
+              <a href={ir(base, '/produtos')}>Ver tudo</a>
+              <SetasTrilho alvo="trilho-vitrine" />
+            </span>
+          }
+        >
+          <Trilho id="trilho-vitrine">
+            {vitrine.map((p) => (
               <CartaoProduto produto={p} loja={loja} base={base} />
             ))}
-          </ul>
+          </Trilho>
         </Bloco>
       ) : (
         <Bloco>
@@ -242,8 +240,50 @@ app.get('/', async (c) => {
         </Bloco>
       )}
 
-      <Bloco class="bloco--fino">
-        <Garantias />
+      {cats.length > 0 && (
+        <Bloco titulo="Navegue por categorias">
+          <ul class="bolinhas">
+            {cats.map((k) => {
+              const capa = lista(porCategoria.get(k.id)?.[0]?.imagens ?? '[]')[0]
+              return (
+                <li>
+                  <a href={ir(base, `/categoria/${k.slug}`)}>
+                    <span class="bolinhas__foto">{capa ? <img src={urlImagem(capa)} alt="" loading="lazy" /> : <Icone d={ICONES.categoria} />}</span>
+                    <strong>{k.nome}</strong>
+                  </a>
+                </li>
+              )
+            })}
+          </ul>
+        </Bloco>
+      )}
+
+      {cats.length > 1 &&
+        cats.map((k) => {
+          const itens = (porCategoria.get(k.id) ?? []).slice(0, 12)
+          if (!itens.length) return null
+          const alvo = `trilho-${k.slug}`
+          return (
+            <Bloco
+              titulo={k.nome}
+              acao={
+                <span class="bloco__acoes">
+                  <a href={ir(base, `/categoria/${k.slug}`)}>Ver tudo</a>
+                  <SetasTrilho alvo={alvo} />
+                </span>
+              }
+            >
+              <Trilho id={alvo}>
+                {itens.map((p) => (
+                  <CartaoProduto produto={p} loja={loja} base={base} />
+                ))}
+              </Trilho>
+            </Bloco>
+          )
+        })}
+
+      <Bloco titulo="Como funciona?" class="bloco--centro">
+        <ComoFunciona />
       </Bloco>
     </>,
   )
@@ -292,7 +332,10 @@ async function listar(c: C, o: { categoria?: Categoria; q?: string }) {
       <header class="listagem__topo">
         <div>
           <h1>{titulo}</h1>
-          <p class="nota">{r.results.length === 1 ? '1 produto' : `${r.results.length} produtos`}</p>
+          <p class="nota">
+            {r.results.length === 1 ? '1 produto' : `${r.results.length} produtos`}
+            {!o.q && !o.categoria ? ' · explore o catálogo completo da loja' : ''}
+          </p>
         </div>
         <form method="get" class="ordem">
           {o.q && <input type="hidden" name="q" value={o.q} />}
@@ -363,7 +406,7 @@ app.get('/produto/:slug', async (c) => {
   if (!p) return naoEncontrado(c)
   const [cat, relacionados] = await Promise.all([
     p.categoria_id ? c.env.DB.prepare('SELECT * FROM categorias WHERE id = ?').bind(p.categoria_id).first<Categoria>() : null,
-    c.env.DB.prepare(`SELECT * FROM produtos WHERE ${VITRINE} AND id != ? ORDER BY (categoria_id IS ?) DESC, destaque DESC, criado_em DESC LIMIT 4`)
+    c.env.DB.prepare(`SELECT * FROM produtos WHERE ${VITRINE} AND id != ? ORDER BY (categoria_id IS ?) DESC, destaque DESC, criado_em DESC LIMIT 12`)
       .bind(loja.id, p.id, p.categoria_id)
       .all<Produto>(),
   ])
@@ -428,9 +471,16 @@ app.get('/produto/:slug', async (c) => {
             )}
           </div>
           <div class="compra">
-            <h1>{p.nome}</h1>
+            <div class="compra__titulo">
+              {cat && (
+                <a class="compra__categoria" href={ir(base, `/categoria/${cat.slug}`)}>
+                  {cat.nome}
+                </a>
+              )}
+              <h1>{p.nome}</h1>
+              {p.resumo && <p class="compra__resumo">{p.resumo}</p>}
+            </div>
             <Preco produto={p} grande />
-            {p.resumo && <p class="compra__resumo">{p.resumo}</p>}
             {adicionado && (
               <AvisoLoja tipo="ok" papel="status">
                 Adicionado ao carrinho. <a href={ir(base, '/carrinho')}>Ver o carrinho</a>
@@ -469,21 +519,19 @@ app.get('/produto/:slug', async (c) => {
                 )}
               </div>
             )}
-            <ul class="compra__fatos">
+            <ul class="compra__selos" aria-label="Detalhes">
+              <li>Pix</li>
+              <li>Cartão em até 12×</li>
+              <li>Boleto</li>
               <li>
-                <Icone d={ICONES.check} />
-                Arquivo digital{ext ? ` · ${ext}` : ''}
+                {ext || 'Arquivo digital'}
                 {p.arquivo_tamanho ? ` · ${tamanhoArquivo(p.arquivo_tamanho)}` : ''}
               </li>
-              <li>
-                <Icone d={ICONES.check} />
-                Liberado na hora, depois do pagamento
-              </li>
-              <li>
-                <Icone d={ICONES.check} />
-                Pix, cartão em até 12× ou boleto
-              </li>
             </ul>
+            <p class="compra__seguro">
+              <Icone d={ICONES.cadeado} />
+              Pagamento seguro pelo Mercado Pago · download liberado na hora
+            </p>
           </div>
         </div>
         {p.descricao && (
@@ -494,12 +542,12 @@ app.get('/produto/:slug', async (c) => {
         )}
       </Bloco>
       {relacionados.results.length > 0 && (
-        <Bloco titulo="Você também pode gostar">
-          <ul class="grade grade--4">
+        <Bloco titulo="Você também pode gostar" acao={<SetasTrilho alvo="trilho-relacionados" />}>
+          <Trilho id="trilho-relacionados">
             {relacionados.results.map((r) => (
               <CartaoProduto produto={r} loja={loja} base={base} />
             ))}
-          </ul>
+          </Trilho>
         </Bloco>
       )}
     </>,
