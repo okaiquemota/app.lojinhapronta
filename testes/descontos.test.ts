@@ -146,3 +146,15 @@ describe('avaliações', async () => {
     assert.equal(mediaTexto(4.666), '4,7')
   })
 })
+
+describe('relatório', async () => {
+  const { nomeDoMes, ultimosMeses } = await import('../src/lib/formato')
+  it('12 meses até o atual, no fuso de Brasília', () => {
+    // 01/12 às 01h UTC ainda é 30/11 em Brasília
+    const m = ultimosMeses(12, Date.parse('2026-12-01T01:00:00Z'))
+    assert.equal(m.length, 12)
+    assert.equal(m[11], '2026-11')
+    assert.equal(m[0], '2025-12')
+    assert.equal(nomeDoMes('2026-11'), 'nov/26')
+  })
+})

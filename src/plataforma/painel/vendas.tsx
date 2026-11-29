@@ -7,7 +7,7 @@ import { dataHoraBR, reais } from '../../lib/formato'
 import { descontosDoPedido, enviarEmailsDoPedido, itensDoPedido, sincronizarPedido } from '../../lib/pedidos'
 import { urlDaLoja } from '../../lib/dominio'
 
-const METODO: Record<string, string> = { pix: 'Pix', cartao: 'Cartão', boleto: 'Boleto', gratis: 'Grátis' }
+const METODO: Record<string, string> = { pix: 'Pix', cartao: 'Cartão', boleto: 'Boleto', gratis: 'Grátis', manual: 'Venda manual' }
 
 /** O status cru do Mercado Pago, em português. */
 const STATUS_MP: Record<string, string> = {

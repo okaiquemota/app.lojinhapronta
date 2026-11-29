@@ -149,3 +149,22 @@ export function planilhaCsv(cabecalho: string[], linhas: (string | number | null
 export function reaisCsv(centavos: number): string {
   return (centavos / 100).toFixed(2).replace('.', ',')
 }
+
+const MESES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez']
+
+/** "2026-11" → "nov/26" */
+export function nomeDoMes(am: string): string {
+  const [a, m] = am.split('-')
+  return `${MESES[Number(m) - 1] ?? m}/${(a ?? '').slice(2)}`
+}
+
+/** Os últimos N meses em Brasília, do mais antigo ao atual: ["2025-12", …, "2026-11"]. */
+export function ultimosMeses(n: number, agoraMs = Date.now()): string[] {
+  const d = new Date(agoraMs - 3 * 3_600_000)
+  const out: string[] = []
+  for (let i = n - 1; i >= 0; i--) {
+    const x = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() - i, 1))
+    out.push(`${x.getUTCFullYear()}-${String(x.getUTCMonth() + 1).padStart(2, '0')}`)
+  }
+  return out
+}
