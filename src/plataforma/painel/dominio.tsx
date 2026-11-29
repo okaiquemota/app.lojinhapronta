@@ -1,7 +1,7 @@
 import type { AppPainel, Ctx } from './comum'
 import { tela } from './comum'
-import { Botao, Campo, Cartao, Etiqueta, Marcador, Nota, avisar } from '../ui'
-import { campo } from '../../lib/formato'
+import { Botao, Campo, Cartao, Etiqueta, Marcador, Nota, avisar, type Aviso } from '../ui'
+import { agora, campo, dataHoraBR } from '../../lib/formato'
 import { ehRaizDoDominio, nomeDoRegistro, normalizarDominio } from '../../lib/dominio'
 import { cloudflarePronta } from '../../lib/cloudflare'
 import { ErroDominio, cadastrarDominio, conferirDominio, removerDominio } from '../../lib/dominio-proprio'
@@ -28,7 +28,7 @@ function Remover({ dominio }: { dominio: string }) {
   )
 }
 
-function Instrucoes({ env, loja, motivo }: { env: Ctx['env']; loja: Loja; motivo: string | null }) {
+function Instrucoes({ env, loja, motivo, conferidoAs }: { env: Ctx['env']; loja: Loja; motivo: string | null; conferidoAs: string | null }) {
   const d = loja.dominio!
   const naRaiz = ehRaizDoDominio(d)
   return (
@@ -76,10 +76,13 @@ function Instrucoes({ env, loja, motivo }: { env: Ctx['env']; loja: Loja; motivo
         </Nota>
       )}
       <p>Enquanto isso, a loja continua funcionando normalmente no endereço de sempre.</p>
+      {conferidoAs && <p class="campo__ajuda">Última conferência: hoje às {conferidoAs}.</p>}
       <div class="form--linha">
-        <Botao href="/painel/dominio" tipo="secundario" pequeno>
-          Conferir agora
-        </Botao>
+        <form method="post" action="/painel/dominio/conferir" data-enviando="Conferindo…">
+          <Botao tipo="secundario" pequeno>
+            Conferir agora
+          </Botao>
+        </form>
         <Remover dominio={d} />
       </div>
     </Cartao>
@@ -105,18 +108,32 @@ export function rotasDominio(app: AppPainel) {
     }
 
     // Pendente: confere na hora, para quem acabou de apontar não esperar o cron.
+    // Quem clicou em "Conferir agora" (?conferido=1) sempre recebe uma resposta,
+    // mesmo quando nada mudou, com o horário da conferência.
+    const pediuConferir = c.req.query('conferido') === '1'
     let motivo: string | null = null
+    let conferidoAs: string | null = null
+    let aviso: Aviso | null | undefined = undefined
     if (l.dominio && l.dominio_status !== 'ativo') {
       try {
         const r = await conferirDominio(env, l)
         motivo = r.motivo
+        conferidoAs = dataHoraBR(agora()).slice(-5)
         if (r.ativo) {
           l = { ...l, dominio_status: 'ativo' }
           c.set('loja', l)
         }
+        if (pediuConferir) {
+          aviso = r.ativo
+            ? { tipo: 'ok', texto: `Conferido às ${conferidoAs}: tudo certo! A loja já abre em ${l.dominio}.` }
+            : { tipo: 'erro', texto: `Conferido às ${conferidoAs}: o registro ainda não apareceu. Se você acabou de criar, espere um pouco e confira de novo. Se já passou um dia, veja se o nome e o destino estão exatamente como abaixo.` }
+        }
       } catch (e) {
         console.error('[dominio] conferir', l.id, (e as Error).message)
+        if (pediuConferir) aviso = { tipo: 'erro', texto: 'Não conseguimos conferir agora. Tente de novo em instantes.' }
       }
+    } else if (pediuConferir && l.dominio_status === 'ativo') {
+      aviso = { tipo: 'ok', texto: `Tudo certo! A loja já abre em ${l.dominio}.` }
     }
 
     const pode = await podeTerDominio(env, l)
@@ -149,7 +166,7 @@ export function rotasDominio(app: AppPainel) {
         </Cartao>
       )
     } else if (l.dominio) {
-      conteudo = <Instrucoes env={env} loja={l} motivo={motivo} />
+      conteudo = <Instrucoes env={env} loja={l} motivo={aviso ? null : motivo} conferidoAs={conferidoAs} />
     } else if (!pode) {
       conteudo = (
         <Cartao titulo="Disponível para assinantes do plano Profissional">
@@ -188,7 +205,7 @@ export function rotasDominio(app: AppPainel) {
       )
     }
 
-    return tela(c, titulo, <div class="pilha pilha--texto">{conteudo}</div>)
+    return tela(c, { ...titulo, aviso }, <div class="pilha pilha--texto">{conteudo}</div>)
   })
 
   app.post('/dominio', async (c) => {
@@ -216,6 +233,10 @@ export function rotasDominio(app: AppPainel) {
     }
     return c.redirect('/painel/dominio')
   })
+
+  // O botão é um formulário só para mostrar "Conferindo…" enquanto a página
+  // seguinte (que faz a conferência de verdade) carrega.
+  app.post('/dominio/conferir', (c) => c.redirect('/painel/dominio?conferido=1'))
 
   app.post('/dominio/remover', async (c) => {
     const l = c.get('loja')
