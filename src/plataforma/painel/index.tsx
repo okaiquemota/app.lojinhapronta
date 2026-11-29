@@ -10,6 +10,7 @@ import { rotasLoja } from './loja'
 import { rotasRecebimento } from './recebimento'
 import { rotasDominio } from './dominio'
 import { rotasDescontos } from './descontos'
+import { rotasClientes } from './clientes'
 
 const painel = new Hono<{ Bindings: Env; Variables: VarsPlataforma }>()
 
@@ -35,6 +36,7 @@ painel.use('*', async (c, next) => {
 })
 
 rotasInicio(painel)
+rotasClientes(painel)
 rotasProdutos(painel)
 rotasVendas(painel)
 rotasLoja(painel)

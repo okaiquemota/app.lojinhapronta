@@ -122,3 +122,30 @@ export function campo(valor: unknown, max = 500): string {
 export function plural(n: number, um: string, varios: string): string {
   return `${n} ${n === 1 ? um : varios}`
 }
+
+/**
+ * Uma linha de planilha CSV no jeito do Excel brasileiro (separada por ";").
+ * Texto que começa com = + - @ ganha um apóstrofo na frente: abrir a planilha
+ * nunca executa fórmula vinda do nome de uma compradora.
+ */
+export function linhaCsv(campos: (string | number | null | undefined)[]): string {
+  return campos
+    .map((v) => {
+      if (v == null) return ''
+      if (typeof v === 'number') return String(v)
+      let t = v.replace(/\r?\n/g, ' ')
+      if (/^[=+\-@\t]/.test(t)) t = `'${t}`
+      return /[";]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t
+    })
+    .join(';')
+}
+
+/** Planilha inteira: com BOM, para o Excel abrir os acentos certo. */
+export function planilhaCsv(cabecalho: string[], linhas: (string | number | null | undefined)[][]): string {
+  return '﻿' + [linhaCsv(cabecalho), ...linhas.map(linhaCsv)].join('\r\n') + '\r\n'
+}
+
+/** Centavos → "19,90" para planilha (número que o Excel brasileiro entende). */
+export function reaisCsv(centavos: number): string {
+  return (centavos / 100).toFixed(2).replace('.', ',')
+}

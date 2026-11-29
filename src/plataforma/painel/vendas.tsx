@@ -55,7 +55,15 @@ export function rotasVendas(app: AppPainel) {
     const aba = (valor: string | null, texto: string) => ({ href: `/painel/pedidos${valor ? `?ver=${valor}` : ''}`, texto, ativo: ver === valor })
     return tela(
       c,
-      { ativo: 'pedidos', titulo: 'Vendas' },
+      {
+        ativo: 'pedidos',
+        titulo: 'Vendas',
+        acoes: r.results.length ? (
+          <Botao href="/painel/pedidos.csv" tipo="secundario" icone="baixar">
+            Baixar planilha
+          </Botao>
+        ) : undefined,
+      },
       <Cartao>
         <div class="barra-filtros">
           <Abas rotulo="Filtrar vendas" itens={[aba(null, 'Todas'), aba('pagos', 'Pagas'), aba('pendentes', 'Aguardando pagamento')]} />

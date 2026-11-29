@@ -117,3 +117,19 @@ describe('lembrete de pagamento', async () => {
     assert.deepEqual(janelaDoLembrete(agora), { de: '2026-11-30T12:00:00.000Z', ate: '2026-12-01T11:00:00.000Z' })
   })
 })
+
+describe('planilha CSV', async () => {
+  const { linhaCsv, planilhaCsv, reaisCsv } = await import('../src/lib/formato')
+  it('separa por ponto e vírgula e protege aspas', () => {
+    assert.equal(linhaCsv(['Ana', 'a@b.com', 3, null]), 'Ana;a@b.com;3;')
+    assert.equal(linhaCsv(['Kit "A"; B']), '"Kit ""A""; B"')
+  })
+  it('não deixa virar fórmula', () => {
+    assert.equal(linhaCsv(['=HYPERLINK("x")']), `"'=HYPERLINK(""x"")"`)
+    assert.equal(linhaCsv(['+55 16']), "'+55 16")
+  })
+  it('valor e BOM', () => {
+    assert.equal(reaisCsv(1990), '19,90')
+    assert.ok(planilhaCsv(['a'], [['b']]).startsWith('﻿a\r\nb'))
+  })
+})
