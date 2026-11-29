@@ -40,6 +40,11 @@
     // "nao" enquanto o domínio não usa o DNS do Cloudflare: as lojas abrem em
     // app.lojinhapronta.com.br/loja/<nome>. Virar para "sim" depois.
     "SUBDOMINIOS_ATIVOS": "sim",
+    // Domínio próprio das lojas (Cloudflare for SaaS). A lojista aponta o CNAME
+    // para DOMINIO_ALVO, que é a "fallback origin" da zona. CF_ZONE_ID e
+    // CF_API_TOKEN ficam como segredos do Worker; sem eles, o painel mostra
+    // "em breve" (ver LEIA-ME, "Domínio próprio das lojas").
+    "DOMINIO_ALVO": "lojas.lojinhapronta.com.br",
     // Anti-robô (Turnstile) das telas de acesso. A chave pública fica aqui; o
     // segredo, em TURNSTILE_SECRET. Sem os dois, fica desligado.
     "TURNSTILE_SITEKEY": "0x4AAAAAAGUEP7dLhCXWzONU"
@@ -51,7 +56,9 @@
     { "pattern": "app.lojinhapronta.com.br", "custom_domain": true },
     // A raiz só passa pelo Worker com a nuvem laranja ligada no registro A.
     { "pattern": "lojinhapronta.com.br/*", "zone_name": "lojinhapronta.com.br" },
-    { "pattern": "*.lojinhapronta.com.br/*", "zone_name": "lojinhapronta.com.br" }
+    { "pattern": "*.lojinhapronta.com.br/*", "zone_name": "lojinhapronta.com.br" },
+    // Domínios próprios das lojas (Cloudflare for SaaS) chegam por esta rota.
+    { "pattern": "*/*", "zone_name": "lojinhapronta.com.br" }
   ],
 
   "observability": { "enabled": true }

@@ -198,7 +198,7 @@ const PERGUNTAS = [
   },
   {
     p: 'Posso usar meu próprio domínio?',
-    r: 'Toda loja já nasce com um endereço pronto, tipo sualoja.lojinhapronta.com.br. Domínio próprio (sualoja.com.br) está chegando no plano Profissional.',
+    r: 'Pode. Toda loja já nasce com um endereço pronto, tipo sualoja.lojinhapronta.com.br. No plano Profissional, você conecta um domínio seu (www.sualoja.com.br) pelo painel, com cadeado de site seguro incluso.',
   },
 ]
 

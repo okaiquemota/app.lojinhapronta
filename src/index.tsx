@@ -23,6 +23,8 @@ import { reconciliarPendentes } from './lib/pedidos'
 import { reconciliarAssinaturas } from './lib/assinaturas'
 import { usarApiDeTeste } from './lib/mercadopago'
 import { usarStripeDeTeste } from './lib/stripe'
+import { usarCloudflareDeTeste } from './lib/cloudflare'
+import { revisarDominios } from './lib/dominio-proprio'
 import { cabecalhosPlataforma } from './lib/cabecalhos'
 import { PaginaErro } from './plataforma/layout'
 
@@ -72,6 +74,7 @@ export default {
   async fetch(req: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
     usarApiDeTeste(env.MP_API_TESTE)
     usarStripeDeTeste(env.STRIPE_API_TESTE)
+    usarCloudflareDeTeste(env.CF_API_TESTE)
     const url = new URL(req.url)
 
     if (url.pathname.startsWith('/_lp/')) return servirEstatico(url.pathname.slice(5), url.searchParams.get('v'))
@@ -114,6 +117,7 @@ export default {
   async scheduled(_evento: ScheduledController, env: Env, ctx: ExecutionContext): Promise<void> {
     usarApiDeTeste(env.MP_API_TESTE)
     usarStripeDeTeste(env.STRIPE_API_TESTE)
+    usarCloudflareDeTeste(env.CF_API_TESTE)
     ctx.waitUntil(
       (async () => {
         const agora = new Date().toISOString()
@@ -126,7 +130,10 @@ export default {
         const tokens = await renovarTokensVencendo(env)
         const pedidos = await reconciliarPendentes(env)
         const assinaturas = await reconciliarAssinaturas(env)
-        console.log(`[cron] tokens renovados=${tokens} pedidos pagos achados=${pedidos} assinaturas conferidas=${assinaturas}`)
+        const dominios = await revisarDominios(env)
+        console.log(
+          `[cron] tokens renovados=${tokens} pedidos pagos achados=${pedidos} assinaturas conferidas=${assinaturas} dominios ativados=${dominios.ativados} removidos=${dominios.removidos}`,
+        )
       })(),
     )
   },

@@ -71,6 +71,13 @@ export async function limiteDeProdutos(env: Env, loja: Loja): Promise<number | n
   return p ? p.limite_produtos : 0
 }
 
+/** Domínio próprio: só nos planos que dão direito a ele. Durante o teste vale o maior plano. */
+export async function podeTerDominio(env: Env, loja: Loja): Promise<boolean> {
+  if (situacaoDaAssinatura(loja).tipo === 'teste') return true
+  const p = await plano(env, loja.plano_id)
+  return !!p?.dominio_proprio
+}
+
 /** Tamanho máximo de cada arquivo à venda, pelo plano atual. Durante o teste vale o maior plano. */
 export async function limiteDeArquivo(env: Env, loja: Loja): Promise<{ max: number; podeSubir: boolean }> {
   const todos = await planos(env)
