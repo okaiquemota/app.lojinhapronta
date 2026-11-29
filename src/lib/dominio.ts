@@ -108,8 +108,17 @@ export function ehRaizDoDominio(d: string): boolean {
  * Limpa o que a lojista digitou e devolve o domínio a cadastrar, ou o erro.
  * A raiz (lojadaana.com.br) vira www.lojadaana.com.br: a raiz não aceita
  * CNAME na maioria dos provedores (Registro.br incluso), o www aceita.
+ *
+ * `semWww`: a lojista escolheu a raiz e diz que o DNS dela aceita CNAME na
+ * raiz (Cloudflare, ou provedor com ALIAS/ANAME). Aí lojadaana.com.br e
+ * www.lojadaana.com.br viram lojadaana.com.br; subdomínio (loja.ana.com.br)
+ * fica como está.
  */
-export function normalizarDominio(entrada: string, env: Pick<Env, 'DOMINIO_RAIZ'>): { dominio: string } | { erro: string } {
+export function normalizarDominio(
+  entrada: string,
+  env: Pick<Env, 'DOMINIO_RAIZ'>,
+  opcoes: { semWww?: boolean } = {},
+): { dominio: string } | { erro: string } {
   let d = entrada.trim().toLowerCase()
   d = d.replace(/^[a-z]+:\/\//, '').replace(/[/?#].*$/, '').replace(/:\d+$/, '').replace(/\.$/, '')
   if (!d) return { erro: 'Digite o domínio, por exemplo www.sualoja.com.br.' }
@@ -122,12 +131,17 @@ export function normalizarDominio(entrada: string, env: Pick<Env, 'DOMINIO_RAIZ'
   }
   const raiz = env.DOMINIO_RAIZ.toLowerCase()
   if (d === raiz || d.endsWith(`.${raiz}`)) return { erro: 'Esse já é um endereço da Lojinha Pronta. Use um domínio seu.' }
+  if (opcoes.semWww) {
+    if (d.startsWith('www.') && ehRaizDoDominio(d.slice(4))) d = d.slice(4)
+    return { dominio: d }
+  }
   if (ehRaizDoDominio(d)) d = `www.${d}`
   return { dominio: d }
 }
 
-/** O que vai no campo "Nome" do registro CNAME: "www" em www.lojadaana.com.br. */
+/** O que vai no campo "Nome" do registro CNAME: "www" em www.lojadaana.com.br, "@" na raiz. */
 export function nomeDoRegistro(dominio: string): string {
+  if (ehRaizDoDominio(dominio)) return '@'
   const partes = dominio.split('.')
   for (let i = 1; i < partes.length; i++) {
     if (ehRaizDoDominio(partes.slice(i).join('.'))) return partes.slice(0, i).join('.')

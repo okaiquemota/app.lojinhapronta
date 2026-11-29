@@ -296,6 +296,13 @@ US$ 0,10 por domínio por mês. Configuração, uma vez só:
    `CF_API_TOKEN` (o token acima) e `CF_ZONE_ID` (o *Zone ID* que aparece na
    página inicial do domínio, coluna da direita).
 
+**Sem www** (`lojadela.com.br`): a lojista marca "Usar sem o www" no painel.
+A raiz não aceita CNAME no Registro.br nem na maioria dos provedores, então
+isso só funciona com o DNS do domínio na Cloudflare (que "achata" o CNAME da
+raiz) ou num provedor com ALIAS/ANAME. O painel mostra o registro com nome
+`@` e, depois de no ar, como mandar o `www` para a raiz pela regra pronta da
+Cloudflare. Sem marcar, a raiz digitada vira `www.` como antes.
+
 Sem os dois segredos, a tela do painel mostra "em breve". Um cron diário
 confere os domínios pendentes e desliga o de quem saiu do plano Profissional
 (coluna `planos.dominio_proprio`) ou ficou com a assinatura vencida. No teste
