@@ -214,7 +214,7 @@ export function Privacidade({ env }: { env: Env }) {
         <li>Mercado Pago: pagamento das vendas de cada loja;</li>
         <li>Stripe: cobrança da mensalidade;</li>
         <li>Resend: envio dos e-mails automáticos;</li>
-        <li>Google Analytics, só nas lojas em que a lojista ligar essa opção.</li>
+        <li>Google Analytics e Meta Pixel, só nas lojas em que a lojista ligar essas opções.</li>
       </ul>
       <p>Alguns desses fornecedores guardam dados fora do Brasil, com as garantias previstas na LGPD.</p>
 

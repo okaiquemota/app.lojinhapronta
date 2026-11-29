@@ -93,10 +93,15 @@ export function Privacidade({ l, base }: { l: Loja; base: string }) {
         </li>
       </ul>
       <p>Não vendemos e não alugamos seus dados para ninguém.</p>
+      <p>
+        Se você avaliar um produto, a avaliação aparece na página dele com o seu primeiro nome e a inicial do sobrenome. A loja pode esconder qualquer avaliação, e
+        você pode pedir para tirar a sua.
+      </p>
       <h2>Cookies</h2>
       <p>
         Usamos um cookie para guardar o seu carrinho — sem ele a compra não completa.
-        {l.ga4 ? ' Também usamos o Google Analytics, que conta visitas sem identificar você pelo nome.' : ''} Dá para bloquear cookies nas configurações do
+        {l.ga4 ? ' Também usamos o Google Analytics, que conta visitas sem identificar você pelo nome.' : ''}
+        {l.meta_pixel ? ' Usamos o Pixel da Meta (Facebook e Instagram) para medir visitas e compras que vêm dos nossos anúncios.' : ''} Dá para bloquear cookies nas configurações do
         navegador, mas aí o carrinho para de funcionar.
       </p>
       <h2>Por quanto tempo guardamos</h2>

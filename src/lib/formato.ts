@@ -122,3 +122,49 @@ export function campo(valor: unknown, max = 500): string {
 export function plural(n: number, um: string, varios: string): string {
   return `${n} ${n === 1 ? um : varios}`
 }
+
+/**
+ * Uma linha de planilha CSV no jeito do Excel brasileiro (separada por ";").
+ * Texto que começa com = + - @ ganha um apóstrofo na frente: abrir a planilha
+ * nunca executa fórmula vinda do nome de uma compradora.
+ */
+export function linhaCsv(campos: (string | number | null | undefined)[]): string {
+  return campos
+    .map((v) => {
+      if (v == null) return ''
+      if (typeof v === 'number') return String(v)
+      let t = v.replace(/\r?\n/g, ' ')
+      if (/^[=+\-@\t]/.test(t)) t = `'${t}`
+      return /[";]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t
+    })
+    .join(';')
+}
+
+/** Planilha inteira: com BOM, para o Excel abrir os acentos certo. */
+export function planilhaCsv(cabecalho: string[], linhas: (string | number | null | undefined)[][]): string {
+  return '﻿' + [linhaCsv(cabecalho), ...linhas.map(linhaCsv)].join('\r\n') + '\r\n'
+}
+
+/** Centavos → "19,90" para planilha (número que o Excel brasileiro entende). */
+export function reaisCsv(centavos: number): string {
+  return (centavos / 100).toFixed(2).replace('.', ',')
+}
+
+const MESES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez']
+
+/** "2026-11" → "nov/26" */
+export function nomeDoMes(am: string): string {
+  const [a, m] = am.split('-')
+  return `${MESES[Number(m) - 1] ?? m}/${(a ?? '').slice(2)}`
+}
+
+/** Os últimos N meses em Brasília, do mais antigo ao atual: ["2025-12", …, "2026-11"]. */
+export function ultimosMeses(n: number, agoraMs = Date.now()): string[] {
+  const d = new Date(agoraMs - 3 * 3_600_000)
+  const out: string[] = []
+  for (let i = n - 1; i >= 0; i--) {
+    const x = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() - i, 1))
+    out.push(`${x.getUTCFullYear()}-${String(x.getUTCMonth() + 1).padStart(2, '0')}`)
+  }
+  return out
+}

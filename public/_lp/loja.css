@@ -265,6 +265,22 @@ p { margin: 0; }
 }
 .carrinho__total { display: flex; justify-content: space-between; align-items: baseline; padding-top: var(--e-4); font-size: var(--t-5); }
 .carrinho__total strong { font-variant-numeric: tabular-nums; }
+.carrinho__linha { display: flex; justify-content: space-between; gap: var(--e-3); padding-top: var(--e-2); font-size: var(--t-3); color: var(--texto-2); font-variant-numeric: tabular-nums; }
+.carrinho__linha--desconto { color: var(--ok); }
+.carrinho__pix, .compra__pix { font-size: var(--t-3); color: var(--texto-2); }
+.carrinho__pix { text-align: right; padding-top: var(--e-1); }
+.carrinho > div > .aviso { margin-top: var(--e-4); }
+.cupom { display: grid; gap: var(--e-2); margin-top: var(--e-5); padding-top: var(--e-4); border-top: 1px solid var(--borda); }
+.cupom label { font-size: var(--t-3); font-weight: var(--peso-medio); }
+.cupom__linha { display: flex; gap: var(--e-2); }
+.cupom__linha input {
+  flex: 1; min-width: 0; height: var(--controle, 2.75rem); padding: 0 var(--e-3);
+  border: 1px solid var(--borda-forte); border-radius: var(--r-2); background: var(--superficie);
+  font: inherit; text-transform: uppercase;
+}
+.cupom__erro { font-size: var(--t-3); color: var(--erro); }
+.cupom__aplicado { display: flex; justify-content: space-between; align-items: center; gap: var(--e-3); font-size: var(--t-3); color: var(--ok); }
+.cupom__aplicado button { background: none; border: 0; padding: 0; cursor: pointer; color: var(--texto-2); text-decoration: underline; }
 @media (min-width: 820px) { .carrinho__finalizar { position: sticky; top: 7.5rem; } }
 
 .formulario { display: grid; gap: var(--e-4); padding: clamp(var(--e-5), 3vw, var(--e-6)); border: 1px solid var(--borda); border-radius: var(--r-4); background: var(--superficie); }
@@ -364,3 +380,29 @@ p { margin: 0; }
 .tela-simples__logo { max-height: 4.5rem; width: auto; margin-bottom: var(--e-2); }
 .tela-simples .tela-simples__nome { color: var(--marca); font-size: var(--t-5); font-weight: var(--peso-forte); }
 .tela-simples .tela-simples__rodape { margin-top: var(--e-4); font-size: var(--t-3); color: var(--texto-3); }
+
+/* ── avaliações ───────────────────────────────────────────────────────── */
+.estrelas { display: inline-flex; letter-spacing: .05em; color: var(--destaque); line-height: 1; }
+.estrelas__vazias { color: var(--borda-forte); }
+.nota-produto { display: inline-flex; align-items: center; gap: var(--e-2); font-size: var(--t-3); color: var(--texto-2); text-decoration: none; }
+.nota-produto:hover span { text-decoration: underline; }
+.avaliacoes { margin-top: var(--e-10); padding-top: var(--e-8); border-top: 1px solid var(--borda); max-width: var(--largura-texto); }
+.avaliacoes h2 { font-size: var(--t-5); display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--e-2) var(--e-3); }
+.avaliacoes h2 small { font-size: var(--t-3); font-weight: var(--peso-normal); color: var(--texto-3); }
+.avaliacoes ul { list-style: none; margin: var(--e-5) 0 0; padding: 0; display: grid; gap: var(--e-5); }
+.avaliacoes li { display: grid; gap: var(--e-2); padding-bottom: var(--e-5); border-bottom: 1px solid var(--borda); }
+.avaliacoes li:last-child { border-bottom: 0; }
+.avaliacoes li > p:not(.avaliacoes__topo) { color: var(--texto-2); overflow-wrap: anywhere; white-space: pre-line; }
+.avaliacoes__topo { display: flex; flex-wrap: wrap; align-items: center; gap: var(--e-2) var(--e-3); }
+.avaliar { display: grid; gap: var(--e-4); margin-top: var(--e-6); padding-top: var(--e-6); border-top: 1px solid var(--borda); }
+.avaliar h2 { font-size: var(--t-5); }
+.avaliar__form fieldset { border: 0; margin: 0; padding: 0; display: grid; gap: var(--e-3); }
+.avaliar__form legend { font-weight: var(--peso-forte); margin-bottom: var(--e-3); }
+.avaliar__notas { display: flex; flex-wrap: wrap; gap: var(--e-2); }
+.avaliar__notas label { display: block; }
+.avaliar__notas input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.avaliar__notas span { display: inline-flex; align-items: center; gap: var(--e-2); padding: var(--e-2) var(--e-3); border: 1px solid var(--borda-forte); border-radius: 999px; color: var(--destaque); cursor: pointer; font-size: var(--t-3); }
+.avaliar__notas small { color: var(--texto-2); }
+.avaliar__notas input:checked + span { border-color: var(--marca); background: color-mix(in srgb, var(--marca) 8%, transparent); box-shadow: 0 0 0 1px var(--marca); }
+.avaliar__notas input:focus-visible + span { box-shadow: var(--anel-loja); }
+.avaliar__form textarea { width: 100%; padding: var(--e-3); border: 1px solid var(--borda-forte); border-radius: var(--r-2); background: var(--superficie); font: inherit; resize: vertical; }

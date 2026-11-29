@@ -25,9 +25,10 @@
   // Imagens (públicas, servidas pelo Worker) e PDFs (privados, só depois do pagamento).
   "r2_buckets": [{ "binding": "ARQUIVOS", "bucket_name": "lojinha-pronta-arquivos" }],
 
-  // Uma vez por dia: renova token do Mercado Pago, limpa sessão vencida,
-  // confere assinatura pendente.
-  "triggers": { "crons": ["17 6 * * *"] },
+  // De hora em hora: confere pedido pendente e manda o lembrete de pagamento.
+  // Às 6h UTC também renova token do Mercado Pago, limpa sessão vencida e
+  // confere assinatura e domínio (src/index.tsx, scheduled).
+  "triggers": { "crons": ["17 * * * *"] },
 
   "vars": {
     "DOMINIO_RAIZ": "lojinhapronta.com.br",
