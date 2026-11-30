@@ -47,31 +47,84 @@ export function Marca({ href = '/' }: { href?: string }) {
   )
 }
 
-const MENU: { href: string; texto: string; icone: string; chave: string }[] = [
-  { href: '/painel', texto: 'Início', icone: 'inicio', chave: 'inicio' },
-  { href: '/painel/produtos', texto: 'Produtos', icone: 'produtos', chave: 'produtos' },
-  { href: '/painel/categorias', texto: 'Categorias', icone: 'categorias', chave: 'categorias' },
-  { href: '/painel/pedidos', texto: 'Vendas', icone: 'pedidos', chave: 'pedidos' },
-  { href: '/painel/relatorios', texto: 'Relatórios', icone: 'relatorios', chave: 'relatorios' },
-  { href: '/painel/clientes', texto: 'Clientes', icone: 'clientes', chave: 'clientes' },
-  { href: '/painel/avaliacoes', texto: 'Avaliações', icone: 'avaliacoes', chave: 'avaliacoes' },
-  { href: '/painel/descontos', texto: 'Descontos', icone: 'descontos', chave: 'descontos' },
-  { href: '/painel/aparencia', texto: 'Aparência', icone: 'aparencia', chave: 'aparencia' },
-  { href: '/painel/banners', texto: 'Banners', icone: 'imagem', chave: 'banners' },
-  { href: '/painel/paginas', texto: 'Páginas', icone: 'arquivo', chave: 'paginas' },
-  { href: '/painel/configuracoes', texto: 'Dados da loja', icone: 'config', chave: 'configuracoes' },
-  { href: '/painel/pagamentos', texto: 'Recebimento', icone: 'pagamentos', chave: 'pagamentos' },
-  { href: '/painel/plano', texto: 'Plano', icone: 'plano', chave: 'plano' },
+type ItemMenu = { href: string; texto: string; icone: string; chave: string }
+
+/**
+ * O menu em grupos curtos, do que se usa todo dia ao que se mexe uma vez.
+ * O último grupo (ajustes) fica recolhido, a não ser que a tela atual esteja nele.
+ */
+const MENU: { titulo?: string; recolhido?: boolean; itens: ItemMenu[] }[] = [
+  { itens: [{ href: '/painel', texto: 'Início', icone: 'inicio', chave: 'inicio' }] },
+  {
+    titulo: 'Vender',
+    itens: [
+      { href: '/painel/pedidos', texto: 'Vendas', icone: 'pedidos', chave: 'pedidos' },
+      { href: '/painel/produtos', texto: 'Produtos', icone: 'produtos', chave: 'produtos' },
+      { href: '/painel/categorias', texto: 'Categorias', icone: 'categorias', chave: 'categorias' },
+      { href: '/painel/clientes', texto: 'Clientes', icone: 'clientes', chave: 'clientes' },
+    ],
+  },
+  {
+    titulo: 'Crescer',
+    itens: [
+      { href: '/painel/descontos', texto: 'Descontos', icone: 'descontos', chave: 'descontos' },
+      { href: '/painel/avaliacoes', texto: 'Avaliações', icone: 'avaliacoes', chave: 'avaliacoes' },
+      { href: '/painel/relatorios', texto: 'Relatórios', icone: 'relatorios', chave: 'relatorios' },
+    ],
+  },
+  {
+    titulo: 'Ajustes da loja',
+    recolhido: true,
+    itens: [
+      { href: '/painel/aparencia', texto: 'Aparência', icone: 'aparencia', chave: 'aparencia' },
+      { href: '/painel/banners', texto: 'Banners', icone: 'imagem', chave: 'banners' },
+      { href: '/painel/paginas', texto: 'Páginas', icone: 'arquivo', chave: 'paginas' },
+      { href: '/painel/configuracoes', texto: 'Dados da loja', icone: 'config', chave: 'configuracoes' },
+      { href: '/painel/pagamentos', texto: 'Recebimento', icone: 'pagamentos', chave: 'pagamentos' },
+      { href: '/painel/plano', texto: 'Plano', icone: 'plano', chave: 'plano' },
+    ],
+  },
 ]
 
+function MenuLateral({ ativo }: { ativo: string }) {
+  const link = (m: ItemMenu) => (
+    <a href={m.href} aria-current={m.chave === ativo ? 'page' : undefined}>
+      <Icone nome={m.icone} />
+      {m.texto}
+    </a>
+  )
+  return (
+    <nav class="lateral__menu" aria-label="Painel">
+      {MENU.map((g) =>
+        g.recolhido ? (
+          <details class="lateral__grupo lateral__grupo--recolhe" open={g.itens.some((m) => m.chave === ativo)}>
+            <summary class="lateral__titulo">
+              {g.titulo}
+              <Icone nome="seguir" />
+            </summary>
+            <div class="lateral__itens">{g.itens.map(link)}</div>
+          </details>
+        ) : (
+          <div class="lateral__grupo">
+            {g.titulo && <p class="lateral__titulo">{g.titulo}</p>}
+            <div class="lateral__itens">{g.itens.map(link)}</div>
+          </div>
+        ),
+      )}
+    </nav>
+  )
+}
+
 /** Dúvidas que mais aparecem no suporte. Resposta curta; link quando ajuda. */
-const PERGUNTAS: { pergunta: string; resposta: Child }[] = [
+const PERGUNTAS: { pergunta: string; chaves: string; resposta: Child }[] = [
   {
     pergunta: 'Como a cliente recebe o arquivo?',
+    chaves: 'arquivo receber recebe download baixar link pdf entrega email entregar',
     resposta: 'Assim que o pagamento é confirmado, o link para baixar aparece na tela do pedido e chega no e-mail dela. Você não precisa fazer nada.',
   },
   {
     pergunta: 'Quando o dinheiro cai na minha conta?',
+    chaves: 'dinheiro cai conta saque receber prazo mercado pago pagamento repasse',
     resposta: (
       <>
         A venda cai direto no seu Mercado Pago. O prazo para o dinheiro ficar disponível é o do próprio Mercado Pago e aparece na sua conta de lá. Veja a
@@ -81,10 +134,12 @@ const PERGUNTAS: { pergunta: string; resposta: Child }[] = [
   },
   {
     pergunta: 'A Lojinha Pronta cobra taxa por venda?',
+    chaves: 'taxa cobra cobranca porcentagem venda tarifa custo',
     resposta: 'Não. Você paga só a mensalidade do plano e a tarifa do Mercado Pago, que fica com ele.',
   },
   {
     pergunta: 'Como divulgo a minha loja?',
+    chaves: 'divulgar divulgo link instagram bio whatsapp vender mais compartilhar',
     resposta: (
       <>
         Copie o link da loja na tela <a href="/painel">Início</a> e ponha na bio do Instagram, no status e nos grupos de WhatsApp.
@@ -93,6 +148,7 @@ const PERGUNTAS: { pergunta: string; resposta: Child }[] = [
   },
   {
     pergunta: 'Posso usar um domínio meu?',
+    chaves: 'dominio proprio endereco site com br url',
     resposta: (
       <>
         Pode, no plano Profissional. Em <a href="/painel/dominio">Usar domínio próprio</a> você vê o passo a passo.
@@ -101,6 +157,7 @@ const PERGUNTAS: { pergunta: string; resposta: Child }[] = [
   },
   {
     pergunta: 'Como troco o cartão ou cancelo o plano?',
+    chaves: 'cartao cancelar cancelo plano assinatura trocar mensalidade',
     resposta: (
       <>
         Na tela <a href="/painel/plano">Plano</a>. Se cancelar, a loja fica no ar até o fim do mês já pago.
@@ -110,43 +167,59 @@ const PERGUNTAS: { pergunta: string; resposta: Child }[] = [
 ]
 
 /**
- * Botão redondo de ajuda no canto inferior direito do painel: WhatsApp do
- * suporte e as dúvidas mais comuns. É um <details>, então abre e fecha sem JS;
- * o plataforma.js só fecha ao clicar fora e no Esc.
+ * Botão redondo de ajuda no canto inferior direito do painel, em forma de chat:
+ * o suporte dá oi, as dúvidas comuns aparecem como respostas rápidas e a
+ * resposta chega em balão. O que a lojista digita e não tem resposta pronta
+ * vai para o WhatsApp do suporte, já escrito. É um <details> com um <form>
+ * que aponta para o WhatsApp, então sem JS ainda abre e ainda manda a
+ * mensagem; o plataforma.js monta a conversa.
  */
-function BotaoAjuda({ env, loja }: { env: Env; loja: Loja }) {
-  const texto = `Oi! Tenho uma dúvida sobre a minha loja ${loja.nome} (${enderecoVisivel(env, loja)}).`
-  const zap = `${EMPRESA.whatsappLink}?text=${encodeURIComponent(texto)}`
+function BotaoAjuda({ env, loja, usuario }: { env: Env; loja: Loja; usuario: Usuario }) {
+  const contexto = `Loja ${loja.nome} (${enderecoVisivel(env, loja)})`
+  const primeiroNome = usuario.nome.trim().split(/\s+/)[0]
   return (
-    <details class="ajuda" data-ajuda>
+    <details class="ajuda" data-ajuda data-contexto={contexto} data-zap={EMPRESA.whatsappLink}>
       <summary class="ajuda__botao" title="Ajuda">
-        <Icone nome="ajuda" />
+        <Icone nome="conversa" />
         <Icone nome="fechar" />
         <span class="sr-only">Ajuda</span>
       </summary>
-      <div class="ajuda__painel">
+      <div class="ajuda__painel" role="dialog" aria-label="Conversa com o suporte">
         <div class="ajuda__topo">
-          <h2>Precisa de ajuda?</h2>
-          <p>Fale com a gente no WhatsApp ou veja as dúvidas mais comuns.</p>
+          <span class="ajuda__avatar" aria-hidden="true">
+            <Icone nome="loja" />
+          </span>
+          <div>
+            <h2>Suporte Lojinha Pronta</h2>
+            <p>
+              <span class="ajuda__online" aria-hidden="true" />
+              Resposta na hora ou pelo WhatsApp
+            </p>
+          </div>
         </div>
-        <a class="botao botao--whats botao--largo" href={zap} target="_blank" rel="noopener">
-          <Icone nome="conversa" />
-          Falar no WhatsApp
-          <span class="sr-only">(abre em outra aba)</span>
-        </a>
-        <p class="ajuda__numero">{EMPRESA.whatsapp}</p>
-        <div class="ajuda__perguntas">
-          <p class="rotulo-pequeno">Dúvidas frequentes</p>
-          {PERGUNTAS.map((q) => (
-            <details name="ajuda-pergunta">
-              <summary>
+        <div class="ajuda__conversa" data-conversa aria-live="polite">
+          <p class="balao balao--suporte">Oi{primeiroNome ? `, ${primeiroNome}` : ''}! Em que posso ajudar? Escolha uma dúvida ou escreva a sua.</p>
+          <div class="ajuda__rapidas" data-rapidas>
+            {PERGUNTAS.map((q, i) => (
+              <button type="button" class="ajuda__rapida" data-pergunta={i} data-chaves={q.chaves}>
                 {q.pergunta}
-                <Icone nome="seguir" />
-              </summary>
-              <p>{q.resposta}</p>
-            </details>
+              </button>
+            ))}
+          </div>
+          {PERGUNTAS.map((q, i) => (
+            <template data-resposta={i}>{q.resposta}</template>
           ))}
         </div>
+        <form class="ajuda__escrever" action={EMPRESA.whatsappLink} method="get" target="_blank" data-escrever>
+          <label class="sr-only" for="ajuda-texto">
+            Sua mensagem
+          </label>
+          <input id="ajuda-texto" name="text" type="text" autocomplete="off" placeholder="Escreva sua dúvida…" required />
+          <button type="submit" class="ajuda__enviar" title="Enviar">
+            <Icone nome="enviar" />
+            <span class="sr-only">Enviar</span>
+          </button>
+        </form>
       </div>
     </details>
   )
@@ -229,28 +302,30 @@ export function Painel(
             <span class="sr-only">(abre em outra aba)</span>
           </span>
         </a>
-        <nav class="lateral__menu" aria-label="Painel">
-          {MENU.map((m) => (
-            <a href={m.href} aria-current={m.chave === p.ativo ? 'page' : undefined}>
-              <Icone nome={m.icone} />
-              {m.texto}
-            </a>
-          ))}
-        </nav>
+        <MenuLateral ativo={p.ativo} />
         <div class="lateral__rodape">
           {ehAdmin(p.env, p.usuario.email) && (
-            <a href="/admin" aria-current={p.ativo === 'admin' ? 'page' : undefined}>
+            <a class="lateral__admin" href="/admin" aria-current={p.ativo === 'admin' ? 'page' : undefined}>
               <Icone nome="admin" /> Administração
             </a>
           )}
-          <a href="/painel/conta" aria-current={p.ativo === 'conta' ? 'page' : undefined}>
-            <Icone nome="conta" /> Minha conta
-          </a>
-          <form method="post" action="/sair">
-            <button type="submit">
-              <Icone nome="sair" /> Sair
-            </button>
-          </form>
+          <div class="lateral__conta">
+            <a class="lateral__pessoa" href="/painel/conta" aria-current={p.ativo === 'conta' ? 'page' : undefined} title="Minha conta">
+              <span class="lateral__avatar" aria-hidden="true">
+                {(p.usuario.nome.trim()[0] || '?').toUpperCase()}
+              </span>
+              <span class="lateral__pessoa-texto">
+                <b>{p.usuario.nome.trim().split(/\s+/)[0]}</b>
+                <small>Minha conta</small>
+              </span>
+            </a>
+            <form method="post" action="/sair">
+              <button type="submit" class="lateral__sair" title="Sair">
+                <Icone nome="sair" />
+                <span class="sr-only">Sair</span>
+              </button>
+            </form>
+          </div>
         </div>
       </aside>
       <label for="menu-aberto" class="veu" aria-hidden="true"></label>
@@ -282,7 +357,7 @@ export function Painel(
           {p.children}
         </main>
       </div>
-      <BotaoAjuda env={p.env} loja={p.loja} />
+      <BotaoAjuda env={p.env} loja={p.loja} usuario={p.usuario} />
     </Documento>
   )
 }

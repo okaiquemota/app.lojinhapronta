@@ -39,9 +39,9 @@ function Marca() {
 }
 
 /** Cabeçalho de seção: título e texto de abertura. */
-function Cabecalho({ titulo, texto, centro, id }: { titulo: string; texto?: any; centro?: boolean; id?: string }) {
+function Cabecalho({ titulo, texto, centro, largo, id }: { titulo: string; texto?: any; centro?: boolean; largo?: boolean; id?: string }) {
   return (
-    <header class={`secao__cabecalho${centro ? ' secao__cabecalho--centro' : ''}`}>
+    <header class={`secao__cabecalho${centro ? ' secao__cabecalho--centro' : ''}${largo ? ' secao__cabecalho--largo' : ''}`}>
       <h2 class="secao__titulo" id={id}>
         {titulo}
       </h2>
@@ -68,7 +68,7 @@ const BENEFICIOS = [
   {
     icone: I.ICONE_CARTAO,
     titulo: 'Pix e cartão no automático',
-    texto: 'Integração com Mercado Pago. O cliente escolhe Pix, cartão ou boleto e o dinheiro cai direto na sua conta — sem passar pela gente em momento nenhum.',
+    texto: 'Integração com Mercado Pago. O cliente escolhe Pix, cartão ou boleto e o dinheiro cai direto na sua conta, sem passar pela gente em momento nenhum.',
   },
   {
     icone: I.ICONE_ARQUIVO,
@@ -119,9 +119,11 @@ const PASSOS = [
   },
 ]
 
+// Ordem pensada para as linhas da grade ficarem com altura parecida.
 const INCLUSO = [
   {
     titulo: 'A loja em si',
+    icone: I.ICONE_LOJA,
     itens: [
       'Loja completa no endereço sualoja.lojinhapronta.com.br',
       'Suas cores e o seu logo',
@@ -134,6 +136,7 @@ const INCLUSO = [
   },
   {
     titulo: 'Pagamento e entrega',
+    icone: I.ICONE_CARTAO,
     itens: [
       'Checkout do Mercado Pago (Pix, cartão em até 12x e boleto)',
       'Entrega automática do arquivo depois do pagamento',
@@ -145,6 +148,7 @@ const INCLUSO = [
   },
   {
     titulo: 'Pra vender mais',
+    icone: I.ICONE_ETIQUETA,
     itens: [
       'Cupom de desconto, com link pronto pra mandar no WhatsApp',
       'Promoção "leve 3, pague 2" no carrinho',
@@ -154,15 +158,8 @@ const INCLUSO = [
     ],
   },
   {
-    titulo: 'Confiança e regra do jogo',
-    itens: [
-      'Certificado de segurança (o cadeado do navegador)',
-      'Política de privacidade e termos de uso adequados à LGPD',
-      'Política de reembolso de produto digital escrita pra você',
-    ],
-  },
-  {
     titulo: 'Pra te acharem no Google e no Instagram',
+    icone: I.ICONE_LUPA,
     itens: [
       'Título e descrição prontos pro Google em todas as páginas',
       'Link da loja pronto pra bio do Instagram',
@@ -172,11 +169,21 @@ const INCLUSO = [
   },
   {
     titulo: 'Pra você não depender de ninguém',
+    icone: I.ICONE_PAINEL,
     itens: [
       'Painel simples pra cadastrar produto e trocar preço',
       'Aviso por e-mail a cada venda',
       'Arquivos de até 95 MB por produto',
       'Suporte por WhatsApp pra dúvida de uso',
+    ],
+  },
+  {
+    titulo: 'Confiança e regra do jogo',
+    icone: I.ICONE_CADEADO,
+    itens: [
+      'Certificado de segurança (o cadeado do navegador)',
+      'Política de privacidade e termos de uso adequados à LGPD',
+      'Política de reembolso de produto digital escrita pra você',
     ],
   },
 ]
@@ -282,14 +289,14 @@ export function PaginaInicial({ env, planos }: { env: Env; planos: Plano[] }) {
           <meta charset="utf-8" />
           <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
           <meta name="theme-color" content="#fde7d9" />
-          <title>Lojinha Pronta — Crie sua loja de material digital</title>
+          <title>Lojinha Pronta · Crie sua loja de material digital</title>
           <meta name="description" content={descricao} />
           <link rel="canonical" href={`${env.SITE_URL}/`} />
           <meta property="og:type" content="website" />
           <meta property="og:locale" content="pt_BR" />
           <meta property="og:site_name" content="Lojinha Pronta" />
           <meta property="og:url" content={`${env.SITE_URL}/`} />
-          <meta property="og:title" content="Lojinha Pronta — Sua loja pronta pra vender" />
+          <meta property="og:title" content="Lojinha Pronta · Sua loja pronta pra vender" />
           <meta property="og:description" content="Loja virtual pra quem vende material digital. O cliente paga por Pix ou cartão e recebe o arquivo na hora, sozinho." />
           <meta property="og:image" content={imagem} />
           <meta property="og:image:width" content="1200" />
@@ -436,6 +443,7 @@ export function PaginaInicial({ env, planos }: { env: Env; planos: Plano[] }) {
             <section class="secao secao--branca" id="incluso" aria-labelledby="titulo-incluso">
               <div class="container">
                 <Cabecalho
+                  largo
                   id="titulo-incluso"
                   titulo="Tudo que a sua loja precisa, já pronto"
                   texto="Não tem instalação, plugin nem hospedagem pra contratar. Você cria a conta e a loja já nasce com tudo isso funcionando, em qualquer plano."
@@ -443,6 +451,7 @@ export function PaginaInicial({ env, planos }: { env: Env; planos: Plano[] }) {
                 <div class="incluso">
                   {INCLUSO.map((g) => (
                     <div class="incluso__grupo">
+                      <span class="icone-quadro">{ico(g.icone)}</span>
                       <h3>{g.titulo}</h3>
                       <ul class="lista-check">
                         {g.itens.map((t) => (
@@ -470,7 +479,13 @@ export function PaginaInicial({ env, planos }: { env: Env; planos: Plano[] }) {
               <div class="container caso">
                 <figure class="iphone caso__celular">
                   <div class="iphone__tela">
-                    <img src={urlEstatico('kiwi-celular.webp')} width="375" height="780" loading="lazy" decoding="async" alt="Página inicial da Loja do Kiwi no celular: banner do kit de atividades bíblicas e a fileira dos mais vendidos, com preço e Download na hora." />
+                    {/* Alguém mexendo na loja: rola a vitrine, toca no Kit Amigo Secreto,
+                        abre o produto, desce até o Comprar e volta (site.css, "kiwi-filme"). */}
+                    <div class="kiwi-filme" data-kiwi-filme>
+                      <img class="kiwi-filme__inicio" src={urlEstatico('kiwi-inicio.webp')} width="375" height="1400" loading="lazy" decoding="async" alt="Página inicial da Loja do Kiwi no celular: banner de fim de ano e a fileira dos mais vendidos, com preço e Download na hora." />
+                      <img class="kiwi-filme__produto" src={urlEstatico('kiwi-produto.webp')} width="375" height="1400" loading="lazy" decoding="async" alt="" />
+                      <span class="kiwi-filme__dedo" aria-hidden="true" />
+                    </div>
                   </div>
                 </figure>
                 <div class="caso__texto">
@@ -668,7 +683,7 @@ export function PaginaInicial({ env, planos }: { env: Env; planos: Plano[] }) {
                     Então eu fiz a loja que eu queria pra elas: você cria sozinha, em minutos, e paga por mês menos que um lanche. Sem reunião, sem orçamento, sem projeto que
                     vira novela. Você cadastra o material e começa a vender.
                   </p>
-                  <p class="sobre__assinatura">— Kaique</p>
+                  <p class="sobre__assinatura">Kaique</p>
                 </div>
               </div>
             </section>

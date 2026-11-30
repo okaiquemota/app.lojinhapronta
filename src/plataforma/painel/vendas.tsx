@@ -263,7 +263,7 @@ export function rotasVendas(app: AppPainel) {
                 <a href={`mailto:${p.cliente_email}`}>{p.cliente_email}</a>
               </dd>
               <dt>E-mail com os arquivos</dt>
-              <dd>{p.email_enviado_em ? `enviado em ${dataHoraBR(p.email_enviado_em)}` : p.status === 'pago' ? 'não enviado' : '—'}</dd>
+              <dd>{p.email_enviado_em ? `enviado em ${dataHoraBR(p.email_enviado_em)}` : p.status === 'pago' ? 'não enviado' : '-'}</dd>
             </dl>
             {p.status === 'pago' && (
               <>

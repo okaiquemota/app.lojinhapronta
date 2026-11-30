@@ -195,18 +195,40 @@ ul, ol { margin: 0; padding: 0; list-style: none; }
 .passo p:not(.passo__custo) { color: var(--texto-2); font-size: var(--t-3); }
 .passo .link-seta { margin-top: var(--e-1); }
 
-/* o que vem */
-.incluso { columns: 3 18rem; column-gap: var(--e-10); }
-.incluso__grupo { break-inside: avoid; display: grid; gap: var(--e-3); margin-bottom: var(--e-10); }
-.incluso__grupo h3 { display: flex; align-items: center; gap: var(--e-2); font-size: var(--t-5); letter-spacing: -.02em; }
-.incluso__grupo h3::before { content: ""; flex: none; width: .625rem; height: .625rem; border-radius: 2px; background: var(--marca); }
-.incluso__grupo:nth-child(4n+2) h3::before { background: var(--acento); }
-.incluso__grupo:nth-child(4n+3) h3::before { background: var(--sol); }
-.incluso__grupo:nth-child(4n+4) h3::before { background: var(--agua); }
-.incluso .lista-check { font-size: var(--t-3); }
+/* o que vem: seis cartões iguais em grade, cada um com ícone e cor da casa */
+.secao__cabecalho--largo { display: grid; grid-template-columns: minmax(0, 6fr) minmax(0, 5fr); gap: var(--e-4) clamp(var(--e-8), 6vw, var(--e-16)); align-items: end; max-width: none; }
+.secao__cabecalho--largo .secao__lead { margin-top: 0; }
+@media (max-width: 859px) { .secao__cabecalho--largo { grid-template-columns: 1fr; } }
+.incluso { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--e-5); }
+@media (max-width: 1023px) { .incluso { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 639px) { .incluso { grid-template-columns: 1fr; } }
+.incluso__grupo {
+  --cor-grupo: var(--marca);
+  display: flex; flex-direction: column; gap: var(--e-3);
+  padding: clamp(var(--e-6), 2.5vw, var(--e-8));
+  border: 1px solid var(--borda); border-radius: var(--r-4);
+  background: var(--fundo);
+  transition: border-color .3s var(--curva), background-color .3s var(--curva);
+}
+.incluso__grupo:hover { border-color: color-mix(in srgb, var(--cor-grupo) 40%, transparent); background: color-mix(in srgb, var(--cor-grupo) 5%, var(--fundo)); }
+.incluso__grupo:nth-child(4n+2) { --cor-grupo: var(--acento); }
+.incluso__grupo:nth-child(4n+3) { --cor-grupo: var(--sol); }
+.incluso__grupo:nth-child(4n+4) { --cor-grupo: var(--agua); }
+.incluso__grupo .icone-quadro { background: var(--cor-grupo); }
+.incluso__grupo:nth-child(4n+3) .icone-quadro { color: var(--sobre-sol); }
+.incluso__grupo h3 { margin-top: var(--e-2); font-size: var(--t-6); letter-spacing: -.025em; text-wrap: balance; }
+.incluso .lista-check { gap: var(--e-2); padding-top: var(--e-4); border-top: 1px solid var(--borda); font-size: var(--t-3); }
+.incluso .lista-check svg { color: var(--cor-grupo); }
+.incluso__grupo:nth-child(4n+3) .lista-check svg { color: var(--alerta); }
+/* ícone, título e lista alinhados entre os cartões da mesma linha */
+@supports (grid-template-rows: subgrid) {
+  .incluso__grupo { display: grid; grid-row: span 3; grid-template-rows: subgrid; row-gap: var(--e-3); }
+  .incluso__grupo h3 { align-self: end; }
+  .incluso .lista-check { align-content: start; }
+}
 .faixa-cta {
   display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: var(--e-4);
-  margin-top: var(--e-4); padding: var(--e-5) var(--e-6); border-radius: var(--r-4); background: var(--sol-claro);
+  margin-top: var(--e-8); padding: var(--e-5) var(--e-6); border-radius: var(--r-4); background: var(--sol-claro);
 }
 .faixa-cta p { font-size: var(--t-5); color: var(--texto-2); }
 .faixa-cta strong { color: var(--texto); font-weight: var(--peso-forte); }
@@ -217,7 +239,16 @@ ul, ol { margin: 0; padding: 0; list-style: none; }
 .caso__celular { margin: 0; justify-self: center; width: min(100%, 18rem); transform: rotate(-2.5deg); }
 /* o print começa abaixo da ilha; atrás dela, o verde da faixa de cima da Kiwi */
 .caso__celular .iphone__tela { padding-top: 12%; background: #5b851b; }
-.caso__celular img { width: 100%; height: 100%; object-fit: cover; object-position: top; }
+/* a loja dentro do celular: duas telas (início e produto) e um dedo. Parada,
+   mostra o início; com movimento, alguém usa a loja num ciclo de 14s. */
+.kiwi-filme { position: relative; height: 100%; overflow: hidden; background: #fff; }
+.kiwi-filme img { position: absolute; inset: 0 0 auto; width: 100%; height: auto; }
+.kiwi-filme__produto { transform: translateX(100%); }
+.kiwi-filme__dedo {
+  position: absolute; left: 50%; top: 70%; z-index: 3; width: 2.5rem; height: 2.5rem; margin: -1.25rem 0 0 -1.25rem;
+  border-radius: 50%; background: rgb(10 37 49 / .28); border: 2px solid rgb(255 255 255 / .85);
+  box-shadow: 0 4px 14px rgb(10 37 49 / .25); opacity: 0; pointer-events: none;
+}
 .caso__texto { display: grid; gap: var(--e-4); max-width: 34rem; }
 .caso__texto .secao__lead { margin-top: 0; }
 .caso__texto p:not(.secao__lead) { color: var(--texto-2); }
@@ -385,8 +416,8 @@ ul, ol { margin: 0; padding: 0; list-style: none; }
   .passo.surge.visto .passo__num { transform: none; }
 
   /* o que vem: o quadradinho de cor gira até assentar */
-  .incluso__grupo.surge h3::before { transform: rotate(-90deg) scale(0); transition: transform .6s var(--curva-mola) calc(var(--i, 0) * 90ms + .2s); }
-  .incluso__grupo.surge.visto h3::before { transform: none; }
+  .incluso__grupo.surge .icone-quadro { transform: scale(0) rotate(-30deg); transition: transform .6s var(--curva-mola) calc(var(--i, 0) * 90ms + .2s); }
+  .incluso__grupo.surge.visto .icone-quadro { transform: none; }
 
   /* comparar: as barras crescem quando a conta aparece, e andam quando o preço muda */
   .calculo__barra { transition: width .5s var(--curva), transform 1.1s var(--curva); transform-origin: left; }
@@ -411,6 +442,54 @@ ul, ol { margin: 0; padding: 0; list-style: none; }
   /* dúvidas: a resposta desliza em vez de pular */
   .faq__item::details-content { block-size: 0; overflow: clip; transition: block-size .4s var(--curva), content-visibility .4s allow-discrete; }
   .faq__item[open]::details-content { block-size: auto; }
+
+  /* a Kiwi por dentro: rola a vitrine, toca no produto, abre, desce até o
+     Comprar e volta. Só roda enquanto aparece (site.js põe .rodando). */
+  .kiwi-filme > * { animation: 14s var(--curva) infinite both paused; }
+  .kiwi-filme.rodando > * { animation-play-state: running; }
+  .kiwi-filme__inicio { animation-name: kiwi-inicio; }
+  .kiwi-filme__produto { animation-name: kiwi-produto; }
+  .kiwi-filme__dedo { animation-name: kiwi-dedo; animation-timing-function: ease-in-out; }
+  @keyframes kiwi-inicio {
+    0%, 10% { transform: none; filter: none; }
+    20%, 34% { transform: translateY(-14.3%); filter: none; }
+    39%, 76% { transform: translate(-28%, -14.3%); filter: brightness(.8); }
+    81%, 84% { transform: translateY(-14.3%); filter: none; }
+    93%, 100% { transform: none; }
+  }
+  @keyframes kiwi-produto {
+    0%, 34% { transform: translateX(100%); }
+    39%, 46% { transform: none; }
+    56%, 76% { transform: translateY(-21.4%); }
+    81% { transform: translate(100%, -21.4%); }
+    82%, 100% { transform: translateX(100%); }
+  }
+  @keyframes kiwi-dedo {
+    0%, 9% { opacity: 0; left: 50%; top: 72%; transform: scale(1); }
+    11% { opacity: 1; left: 50%; top: 72%; }
+    19% { opacity: 1; left: 52%; top: 42%; }
+    21% { opacity: 0; left: 52%; top: 42%; }
+    27% { opacity: 0; left: 63%; top: 33%; transform: scale(1.3); }
+    30% { opacity: 1; left: 63%; top: 33%; transform: scale(1); }
+    32% { opacity: 1; left: 63%; top: 33%; transform: scale(.75); }
+    35% { opacity: 0; left: 63%; top: 33%; transform: scale(1.2); }
+    45% { opacity: 0; left: 50%; top: 74%; transform: scale(1); }
+    47% { opacity: 1; left: 50%; top: 74%; }
+    55% { opacity: 1; left: 48%; top: 44%; }
+    57% { opacity: 0; left: 48%; top: 44%; }
+    60% { opacity: 0; left: 50%; top: 83%; transform: scale(1.3); }
+    63% { opacity: 1; left: 50%; top: 83%; transform: scale(1); }
+    65% { opacity: 1; left: 50%; top: 83%; transform: scale(.75); }
+    68% { opacity: 0; left: 50%; top: 83%; transform: scale(1.2); }
+    72% { opacity: 0; left: 4%; top: 50%; transform: scale(1); }
+    74% { opacity: 1; left: 4%; top: 50%; }
+    80% { opacity: 1; left: 60%; top: 50%; }
+    82% { opacity: 0; left: 60%; top: 50%; }
+    84% { opacity: 0; left: 50%; top: 30%; }
+    86% { opacity: 1; left: 50%; top: 30%; }
+    92% { opacity: 1; left: 50%; top: 68%; }
+    94%, 100% { opacity: 0; left: 50%; top: 68%; }
+  }
 
   /* a Kiwi: o celular balança até assentar enquanto a seção passa na tela */
   @supports (animation-timeline: view()) {

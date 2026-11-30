@@ -26,7 +26,8 @@ import siteJs from '../public/_lp/site.js.txt'
 import ogPng from '../public/_lp/og.png'
 import iconePng from '../public/_lp/icone-180.png'
 // A Loja do Kiwi no celular, para a apresentação (recorte do print da vitrine).
-import kiwiWebp from '../public/_lp/kiwi-celular.webp'
+import kiwiInicioWebp from '../public/_lp/kiwi-inicio.webp'
+import kiwiProdutoWebp from '../public/_lp/kiwi-produto.webp'
 // As fontes da casa servidas daqui, não do Google: painel e apresentação não
 // esperam domínio de fora antes de aparecer. Instrument Sans no texto e na
 // interface; Bricolage Grotesque nos títulos. Variáveis (um arquivo cobre
@@ -61,7 +62,8 @@ const FONTES: Record<string, { corpo: string | ArrayBuffer; tipo: string }> = {
   'iphone-tela.svg': { corpo: iphoneTelaSvg, tipo: SVG },
   'og.png': { corpo: ogPng, tipo: PNG },
   'icone-180.png': { corpo: iconePng, tipo: PNG },
-  'kiwi-celular.webp': { corpo: kiwiWebp, tipo: WEBP },
+  'kiwi-inicio.webp': { corpo: kiwiInicioWebp, tipo: WEBP },
+  'kiwi-produto.webp': { corpo: kiwiProdutoWebp, tipo: WEBP },
 }
 
 /** FNV-1a de 32 bits: rápido, síncrono e bom o bastante para versão de cache. */

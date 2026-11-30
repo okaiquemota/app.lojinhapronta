@@ -98,7 +98,7 @@ export function rotasRecebimento(app: AppPainel) {
                 Crie uma aplicação (qualquer nome, ex.: “Minha loja”), tipo <strong>Pagamentos online</strong>.
               </li>
               <li>
-                Abra <strong>Credenciais de produção</strong> e copie o <strong>Access Token</strong> — começa com <code>APP_USR-</code>.
+                Abra <strong>Credenciais de produção</strong> e copie o <strong>Access Token</strong>, que começa com <code>APP_USR-</code>.
               </li>
             </ol>
             <form method="post" action="/painel/pagamentos/chave" class="form" data-enviando="Conferindo a chave…">
