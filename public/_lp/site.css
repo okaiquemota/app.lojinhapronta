@@ -4,8 +4,9 @@
  * Bricolage Grotesque (--fonte-titulo), as duas servidas pelo Worker.
  *
  * A ousadia fica num lugar só: a capa, com o celular que recebe os avisos de
- * venda da madrugada. O resto é quieto: seções sem rótulo em caixa alta, sem
- * cartão em volta de tudo e sem animação ao rolar.
+ * venda da madrugada. Seções sem rótulo em caixa alta e sem cartão em volta de
+ * tudo. O movimento fica no fim do arquivo, todo ele dentro de
+ * prefers-reduced-motion: no-preference.
  */
 html { scroll-behavior: smooth; scroll-padding-top: 5rem; }
 body {
@@ -142,11 +143,6 @@ ul, ol { margin: 0; padding: 0; list-style: none; }
 .notif__corpo b { font-weight: var(--peso-forte); font-size: var(--t-3); }
 .notif__corpo span { color: var(--texto-2); }
 .notif__hora { font-size: var(--t-1); color: var(--texto-3); font-variant-numeric: tabular-nums; }
-/* o único movimento da página: os avisos chegam na ordem em que as vendas aconteceram */
-@media (prefers-reduced-motion: no-preference) {
-  .notif { animation: chegar .55s var(--curva) both; animation-delay: calc(.35s + var(--ordem) * .7s); }
-  @keyframes chegar { from { opacity: 0; transform: translateY(-14px) scale(.97); } }
-}
 @media (max-width: 959px) { .celular { margin-top: var(--e-4); } }
 
 /* ── seções ───────────────────────────────────────────────────────────── */
@@ -350,3 +346,75 @@ ul, ol { margin: 0; padding: 0; list-style: none; }
 .cta-fixo small { font-size: var(--t-1); font-weight: var(--peso-medio); opacity: .85; }
 .cta-fixo--visivel { transform: none; }
 @media (max-width: 639px) { .cta-fixo { display: block; } .rodape { padding-bottom: calc(var(--e-24) + env(safe-area-inset-bottom)); } }
+
+/* ── movimento ─────────────────────────────────────────────────────────
+   A capa monta sozinha quando a página abre: o título sobe palavra por palavra,
+   o celular sobe e os avisos chegam na ordem das vendas. Ao rolar, cada bloco
+   entra quando aparece (site.js marca .surge e depois .visto; sem JS fica tudo
+   parado e visível). Quem pediu menos movimento ao sistema não vê nada disso. */
+:root { interpolate-size: allow-keywords; }
+@media (prefers-reduced-motion: no-preference) {
+  .capa h1 .palavra { display: inline-block; animation: subir .8s var(--curva-mola) both; animation-delay: calc(.05s + var(--i) * .07s); }
+  .capa__sub { animation: aparecer .8s var(--curva) .45s both; }
+  .capa__botoes { animation: aparecer .8s var(--curva) .6s both; }
+  .capa__letra { animation: aparecer .8s var(--curva) .75s both; }
+  .celular { animation: celular-sobe 1.1s var(--curva-mola) .25s both; }
+  .notif { animation: chegar .6s var(--curva-mola) both; animation-delay: calc(1.2s + var(--ordem) * .75s); }
+  /* o aviso mais novo dá um toque quando chega, como no celular de verdade */
+  .notifs .notif:first-child { animation: chegar .6s var(--curva-mola) both, tocar .5s var(--curva) both; animation-delay: 2.7s, 3.3s; }
+  @keyframes subir { from { opacity: 0; transform: translateY(.45em) rotate(3deg); } }
+  @keyframes aparecer { from { opacity: 0; transform: translateY(14px); } }
+  @keyframes celular-sobe { from { opacity: 0; transform: translateY(18%) rotate(4deg); } }
+  @keyframes chegar { from { opacity: 0; transform: translateY(-18px) scale(.94); } }
+  @keyframes tocar { 30% { transform: scale(1.035); } 60% { transform: scale(.99); } }
+
+  /* blocos que entram ao rolar */
+  .surge { opacity: 0; transform: translateY(28px); transition: opacity .7s var(--curva), transform .8s var(--curva-mola); transition-delay: calc(var(--i, 0) * 90ms); }
+  .surge.visto { opacity: 1; transform: none; }
+
+  /* benefícios: o ícone salta e gira um pouco */
+  .beneficios .surge .icone-quadro { transform: scale(0) rotate(-30deg); transition: transform .6s var(--curva-mola) calc(var(--i, 0) * 90ms + .15s); }
+  .beneficios .surge.visto .icone-quadro { transform: none; }
+
+  /* como funciona: a linha de cima se desenha e o número cresce */
+  .passo { position: relative; }
+  .passo.surge { border-top-color: transparent; }
+  .passo.surge::before { content: ""; position: absolute; left: 0; right: 0; top: -2px; height: 2px; background: var(--cor-passo); transform: scaleX(0); transform-origin: left; transition: transform .9s var(--curva) calc(var(--i, 0) * 120ms + .1s); }
+  .passo.surge.visto::before { transform: none; }
+  .passo.surge .passo__num { display: inline-block; transform: translateY(30%) scale(.7); transform-origin: left bottom; transition: transform .7s var(--curva-mola) calc(var(--i, 0) * 120ms + .2s); }
+  .passo.surge.visto .passo__num { transform: none; }
+
+  /* o que vem: o quadradinho de cor gira até assentar */
+  .incluso__grupo.surge h3::before { transform: rotate(-90deg) scale(0); transition: transform .6s var(--curva-mola) calc(var(--i, 0) * 90ms + .2s); }
+  .incluso__grupo.surge.visto h3::before { transform: none; }
+
+  /* comparar: as barras crescem quando a conta aparece, e andam quando o preço muda */
+  .calculo__barra { transition: width .5s var(--curva), transform 1.1s var(--curva); transform-origin: left; }
+  .calculo__barras.surge .calculo__barra { transform: scaleX(0); }
+  .calculo__barras.surge.visto .calculo__barra { transform: none; }
+  .calculo__barras.surge.visto li:nth-child(2) .calculo__barra { transition-delay: 0s, .15s; }
+  .calculo__barras.surge.visto li:nth-child(3) .calculo__barra { transition-delay: 0s, .3s; }
+  .calculo__barras.surge.visto li:nth-child(4) .calculo__barra { transition-delay: 0s, .45s; }
+  .calculo__barras.surge { opacity: 1; transform: none; }
+
+  /* planos: sobem um pouco embaixo do mouse */
+  .plano { transition: opacity .7s var(--curva), transform .45s var(--curva-mola), box-shadow .45s var(--curva); }
+  .plano.visto:hover, .plano:not(.surge):hover { transform: translateY(-6px); box-shadow: 0 28px 50px -28px rgb(10 37 49 / .45); }
+
+  /* botões e links com seta */
+  .btn { transition: background-color var(--duracao) var(--curva), color var(--duracao) var(--curva), transform .3s var(--curva-mola), box-shadow .3s var(--curva); }
+  .btn--primario:hover { transform: translateY(-2px); box-shadow: 0 12px 24px -12px color-mix(in srgb, var(--acento) 70%, transparent); }
+  .btn:active { transform: translateY(1px); box-shadow: none; }
+  .link-seta svg { transition: transform .3s var(--curva-mola); }
+  .link-seta:hover svg { transform: translateX(4px); }
+
+  /* dúvidas: a resposta desliza em vez de pular */
+  .faq__item::details-content { block-size: 0; overflow: clip; transition: block-size .4s var(--curva), content-visibility .4s allow-discrete; }
+  .faq__item[open]::details-content { block-size: auto; }
+
+  /* a Kiwi: o celular balança até assentar enquanto a seção passa na tela */
+  @supports (animation-timeline: view()) {
+    .caso__celular { animation: balancar linear both; animation-timeline: view(); animation-range: entry 0% cover 55%; }
+    @keyframes balancar { from { transform: translateY(5rem) rotate(-10deg); } to { transform: rotate(-2.5deg); } }
+  }
+}

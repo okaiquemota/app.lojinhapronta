@@ -353,7 +353,9 @@ export function PaginaInicial({ env, planos }: { env: Env; planos: Plano[] }) {
             <section class="capa" id="topo" aria-labelledby="titulo-capa">
               <div class="container capa__interno">
                 <div class="capa__texto">
-                  <h1 id="titulo-capa">Sua loja pronta pra vender</h1>
+                  <h1 id="titulo-capa">
+                    {'Sua loja pronta pra vender'.split(' ').map((palavra, i) => [i ? ' ' : '', <span class="palavra" style={`--i:${i}`}>{palavra}</span>])}
+                  </h1>
                   <p class="capa__sub">
                     Pra quem vende apostila, molde ou material de escola bíblica. Você cria a loja em minutos, o cliente paga por Pix ou cartão e recebe o arquivo na
                     hora, sozinho.
