@@ -95,6 +95,7 @@
   --sol: #f2b705;            /* amarelo: só em fundo ou barra, nunca em texto */
   --sobre-sol: #15191c;
   --agua: #11806f;           /* verde-água (4,8:1 com texto branco) */
+  --agua-texto: #0e7062;     /* verde-água para texto sobre fundo esverdeado (5,3:1) */
   --pessego-claro: #fde7d9;  /* capa da apresentação */
   --agua-claro: #dcefec;     /* seção de destaque da apresentação */
   --sol-claro: #fcefc4;      /* faixa de teste grátis, chamada final */

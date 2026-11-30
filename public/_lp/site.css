@@ -284,11 +284,12 @@ ul, ol { margin: 0; padding: 0; list-style: none; }
 .compara__tabela tr:last-child th, .compara__tabela tr:last-child td { border-bottom: 0; }
 .compara__exemplo th, .compara__exemplo td { font-size: var(--t-4); }
 .compara__exemplo strong { font-family: var(--fonte-titulo); font-size: var(--t-6); font-weight: var(--peso-titulo); letter-spacing: -.02em; color: var(--texto); font-variant-numeric: tabular-nums; }
-.compara__exemplo .compara__nossa strong { color: var(--agua); }
+.compara__exemplo .compara__nossa strong { color: var(--agua-texto); }
 @media (max-width: 639px) { .compara__exemplo strong { font-size: var(--t-5); } }
 .compara__nossa { background: color-mix(in srgb, var(--agua) 9%, var(--superficie)); }
 .compara__tabela td.compara__nossa { font-weight: var(--peso-medio); color: var(--texto); }
-.compara__tabela thead .compara__nossa { color: var(--agua); }
+/* --agua puro dá 4,3:1 sobre o fundo esverdeado; um tom abaixo passa de 5:1. */
+.compara__tabela thead .compara__nossa { color: var(--agua-texto); }
 @media (max-width: 639px) {
   .compara__tabela thead { display: none; }
   .compara__tabela, .compara__tabela tbody, .compara__tabela tr, .compara__tabela th, .compara__tabela td { display: block; }

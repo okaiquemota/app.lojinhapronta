@@ -19,8 +19,13 @@ import { calcularDescontos, codigoDeCupom, type Calculo, type Cupom, type LinhaD
 
 export class ErroVenda extends Error {}
 
-/** Tudo o que não é Pix, para o checkout com o preço do Pix. */
-const SO_PIX = [{ id: 'credit_card' }, { id: 'debit_card' }, { id: 'ticket' }, { id: 'prepaid_card' }, { id: 'atm' }]
+/**
+ * Tudo o que não é Pix, para o checkout com o preço do Pix. Inclui a Linha de
+ * Crédito do Mercado Pago (digital_currency). O saldo da conta ("Dinheiro em
+ * conta") o Mercado Pago não deixa excluir; para a lojista ele cai na hora,
+ * como o Pix.
+ */
+const SO_PIX = [{ id: 'credit_card' }, { id: 'debit_card' }, { id: 'ticket' }, { id: 'prepaid_card' }, { id: 'atm' }, { id: 'digital_currency' }]
 
 export async function pedidoPorToken(env: Env, lojaId: string, token: string): Promise<Pedido | null> {
   if (!token || token.length > 100) return null
