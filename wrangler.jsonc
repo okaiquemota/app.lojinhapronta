@@ -30,6 +30,11 @@
   // confere assinatura e domínio (src/index.tsx, scheduled).
   "triggers": { "crons": ["17 * * * *"] },
 
+  // Mantém as variáveis de texto cadastradas no painel da Cloudflare (por exemplo
+  // ADMIN_EMAILS salvo como "Text"). Sem isto, cada deploy apaga o que não está
+  // listado em "vars" logo abaixo. Os segredos (tipo "Secret") nunca são apagados.
+  "keep_vars": true,
+
   "vars": {
     "DOMINIO_RAIZ": "lojinhapronta.com.br",
     // Endereço do painel. Trocar por https://app.lojinhapronta.com.br quando o

@@ -64,9 +64,15 @@ jobs:
         continue-on-error: true
         run: |
           lista=$(npx wrangler secret list --format json)
+          # Variáveis de texto cadastradas no painel (ex.: ADMIN_EMAILS salvo como "Text")
+          # não aparecem na lista de segredos; o keep_vars do wrangler.jsonc as mantém.
+          ajustes=$(curl -s -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
+            "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/scripts/lojinha-pronta/settings" || true)
           for nome in SEGREDO_APP TURNSTILE_SECRET ADMIN_EMAILS STRIPE_SECRET_KEY STRIPE_WEBHOOK_SECRET RESEND_API_KEY MP_CLIENT_ID MP_CLIENT_SECRET CF_ZONE_ID CF_API_TOKEN; do
             if echo "$lista" | grep -q "\"$nome\""; then
               echo "ok: $nome"
+            elif echo "$ajustes" | grep -q "\"name\": *\"$nome\""; then
+              echo "ok: $nome (variável de texto)"
             else
               echo "::warning::O segredo $nome não está cadastrado no Worker. Cadastre no painel da Cloudflare (Workers → lojinha-pronta → Settings → Variables and Secrets)."
             fi

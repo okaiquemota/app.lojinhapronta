@@ -45,6 +45,9 @@ hr { border: 0; border-top: 1px solid var(--borda); margin: 0; }
 .botao--secundario:hover { border-color: var(--texto); }
 .botao--fantasma { background: transparent; color: var(--texto-2); }
 .botao--fantasma:hover { background: var(--fundo-2); color: var(--texto); }
+/* WhatsApp: verde da marca com texto escuro (6,2:1; o branco não passa). */
+.botao--whats { background: #25d366; color: #0b3d20; }
+.botao--whats:hover { background: #1fb457; }
 .botao--perigo { background: var(--superficie); border-color: var(--borda-forte); color: var(--erro); }
 .botao--perigo:hover { background: var(--erro-fundo); border-color: var(--erro-fundo); }
 .botao--perigo-cheio { background: var(--erro); color: var(--superficie); }
@@ -724,6 +727,7 @@ summary.lateral__titulo .icone { width: .875rem; height: .875rem; transition: tr
 .balao--voce { align-self: flex-end; border-bottom-right-radius: .3rem; background: var(--marca); color: var(--sobre-acento); }
 .balao a { color: inherit; font-weight: var(--peso-forte); text-decoration: underline; }
 .balao .botao { margin-top: var(--e-2); text-decoration: none; color: var(--sobre-acento); }
+.balao .botao--whats { color: #0b3d20; }
 .balao--digitando { display: flex; gap: 4px; padding-block: var(--e-3); }
 .balao--digitando span { width: 6px; height: 6px; border-radius: 50%; background: var(--texto-3); animation: digitando 1s infinite ease-in-out; }
 .balao--digitando span:nth-child(2) { animation-delay: .15s; }
