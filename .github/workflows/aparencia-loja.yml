@@ -1,0 +1,47 @@
+# Aplica a aparência de uma loja (logo, ícone, tema, banners, páginas) a partir
+# de uma pasta em ferramentas/lojas/<loja>/ com aparencia.json. Usa os mesmos
+# secrets da Cloudflare da publicação. Ver ferramentas/aparencia-loja.mjs.
+#
+# Rodar: Actions → Aparência da loja → Run workflow. Comece com "simular" ligado.
+name: Aparência da loja
+
+on:
+  workflow_dispatch:
+    inputs:
+      loja:
+        description: Endereço da loja na Lojinha Pronta
+        default: kiwi
+        required: true
+      simular:
+        description: Só mostrar o que faria, sem gravar nada
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: aparencia-loja
+
+jobs:
+  aplicar:
+    runs-on: ubuntu-latest
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Aplicar
+        env:
+          LOJA: ${{ inputs.loja }}
+          SIMULAR: ${{ inputs.simular }}
+        run: |
+          if ! [[ "$LOJA" =~ ^[a-z0-9-]+$ ]]; then echo "::error::Endereço inválido"; exit 1; fi
+          args=(--loja "$LOJA" --pasta "ferramentas/lojas/$LOJA" --remote)
+          if [ "$SIMULAR" = "true" ]; then args+=(--simular); fi
+          node ferramentas/aparencia-loja.mjs "${args[@]}"

@@ -13,6 +13,8 @@ import { rotasDescontos } from './descontos'
 import { rotasClientes } from './clientes'
 import { rotasAvaliacoes } from './avaliacoes'
 import { rotasRelatorios } from './relatorios'
+import { rotasBanners } from './banners'
+import { rotasPaginas } from './paginas'
 
 const painel = new Hono<{ Bindings: Env; Variables: VarsPlataforma }>()
 
@@ -47,5 +49,7 @@ rotasDominio(painel)
 rotasDescontos(painel)
 rotasAvaliacoes(painel)
 rotasRelatorios(painel)
+rotasBanners(painel)
+rotasPaginas(painel)
 
 export default painel

@@ -64,6 +64,27 @@ Inspirados no que a Nuvemshop oferece, pensados para produto digital:
 - **Meta Pixel** ao lado do Google Analytics, com os eventos de produto,
   carrinho e compra.
 
+## Personalização da vitrine
+
+Pesquisada na Nuvemshop, na Shopify e na Loja Integrada:
+
+- **Aparência** (`src/lib/tema.ts`): logo, ícone da aba (favicon e atalho do
+  celular, separado da logo), cores, fundo da página, 14 fontes do Google
+  (títulos e texto), cabeçalho e rodapé claros, escuros ou na cor da loja,
+  cantos, títulos em maiúsculas e quais seções a página inicial mostra. Fica
+  num JSON em `lojas.tema`, com valores padrão para tudo.
+- **Banners** (tabela `banners`): quantos quiser, em cinco lugares. Carrossel
+  no topo da home (passa sozinho), meio e fim da home (lado a lado), topo da
+  lista de produtos e dentro das páginas. Cada um com imagem de celular, link e
+  descrição.
+- **Páginas** (tabela `paginas`, em `/pagina/<endereço>`): Dúvidas, Como
+  imprimir etc., com modelos prontos, no menu e/ou no rodapé e no sitemap. A
+  linha `[banners]` no texto põe os banners da página ali.
+
+Para preencher tudo isso de uma vez (a loja da casa, ou a de uma cliente),
+`ferramentas/aparencia-loja.mjs` lê `ferramentas/lojas/<loja>/aparencia.json`
+e as imagens da pasta. Em produção: Actions → **Aparência da loja**.
+
 ## Pastas
 
 | caminho | o quê |

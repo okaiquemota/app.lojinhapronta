@@ -7,8 +7,9 @@ import { Hono } from 'hono'
 import type { Context } from 'hono'
 import { getCookie, setCookie } from 'hono/cookie'
 import { raw } from 'hono/html'
-import type { ArquivoExtra, Avaliacao, Categoria, Env, Loja, Pedido, PedidoItem, Produto, VarsLoja } from '../tipos'
-import { AvisoLoja, Bloco, CapaProduto, CartaoProduto, ComoFunciona, CoresDaLoja, Estrelas, ICONES, Icone, IconeZap, Preco, SetasTrilho, Trilho, Vitrine, ir, type Meta } from './layout'
+import type { ArquivoExtra, Avaliacao, Banner, Categoria, Env, Loja, Pagina, Pedido, PedidoItem, PosicaoBanner, Produto, VarsLoja } from '../tipos'
+import { AvisoLoja, Bloco, CapaProduto, Carrossel, CartaoProduto, ComoFunciona, CoresDaLoja, Estrelas, GradeBanners, ICONES, Icone, IconeDaLoja, IconeZap, Preco, SetasTrilho, Trilho, Vitrine, ir, type LinkPagina, type Meta } from './layout'
+import { temaDaLoja } from '../lib/tema'
 import { urlEstatico } from '../estaticos'
 import { Contato, Privacidade, Reembolso, Termos } from './legal'
 import { TextoRico, resumir } from '../lib/texto'
@@ -70,7 +71,7 @@ function TelaSimples(p: { titulo: string; loja?: Loja; children: any }) {
           <meta name="viewport" content="width=device-width, initial-scale=1" />
           <meta name="robots" content="noindex" />
           <title>{p.titulo}</title>
-          <link rel="icon" href={p.loja?.logo_key ? urlImagem(p.loja.logo_key) : urlEstatico('favicon-loja.svg')} />
+          {p.loja ? <IconeDaLoja loja={p.loja} /> : <link rel="icon" href={urlEstatico('favicon-loja.svg')} />}
           <link rel="stylesheet" href={urlEstatico('loja.css')} />
           {p.loja && <CoresDaLoja loja={p.loja} />}
         </head>
@@ -177,12 +178,47 @@ async function buscarCategorias(c: C): Promise<Categoria[]> {
 
 const VITRINE = 'loja_id = ? AND ativo = 1 AND arquivado = 0'
 
+// Páginas da lojista no menu e no rodapé: uma consulta por página vista.
+const paginasDaPagina = new WeakMap<object, Promise<LinkPagina[]>>()
+function paginasDoMenu(c: C): Promise<LinkPagina[]> {
+  let p = paginasDaPagina.get(c)
+  if (!p) {
+    p = c.env.DB.prepare('SELECT titulo, slug, no_menu, no_rodape FROM paginas WHERE loja_id = ? AND publicada = 1 ORDER BY ordem, titulo')
+      .bind(c.get('loja').id)
+      .all<LinkPagina>()
+      .then((r) => r.results)
+    paginasDaPagina.set(c, p)
+  }
+  return p
+}
+
+/** Banners ativos da loja, por lugar, na ordem escolhida. */
+async function bannersDe(c: C, posicoes: PosicaoBanner[], paginaId?: string): Promise<Record<PosicaoBanner, Banner[]>> {
+  const r = await c.env.DB.prepare(
+    `SELECT * FROM banners WHERE loja_id = ? AND ativo = 1 AND posicao IN (${posicoes.map(() => '?').join(',')})
+       AND (posicao <> 'pagina' OR pagina_id = ?) ORDER BY ordem, criado_em`,
+  )
+    .bind(c.get('loja').id, ...posicoes, paginaId ?? '')
+    .all<Banner>()
+  const por = { carrossel: [], meio: [], fim: [], produtos: [], pagina: [] } as Record<PosicaoBanner, Banner[]>
+  for (const b of r.results) por[b.posicao]?.push(b)
+  return por
+}
+
 async function pagina(c: C, meta: Meta, conteudo: any, status = 200) {
   const loja = c.get('loja')
   const s = situacao(loja)
-  const cats = await categorias(c).catch(() => [])
+  const [cats, paginas] = await Promise.all([categorias(c).catch(() => []), paginasDoMenu(c).catch(() => [])])
   return c.html(
-    <Vitrine env={c.env} loja={loja} base={c.get('base')} meta={{ ...meta, indexar: meta.indexar !== false && s.noAr }} carrinho={lerCarrinho(c).length} categorias={cats}>
+    <Vitrine
+      env={c.env}
+      loja={loja}
+      base={c.get('base')}
+      meta={{ ...meta, indexar: meta.indexar !== false && s.noAr }}
+      carrinho={lerCarrinho(c).length}
+      categorias={cats}
+      paginas={paginas}
+    >
       {conteudo}
     </Vitrine>,
     status as any,
@@ -194,16 +230,19 @@ async function pagina(c: C, meta: Meta, conteudo: any, status = 200) {
 app.get('/', async (c) => {
   const loja = c.get('loja')
   const base = c.get('base')
-  const [cats, todos] = await Promise.all([
+  const tema = temaDaLoja(loja)
+  const [cats, todos, banners] = await Promise.all([
     categorias(c),
     c.env.DB.prepare(`SELECT * FROM produtos WHERE ${VITRINE} ORDER BY destaque DESC, criado_em DESC LIMIT 200`).bind(loja.id).all<Produto>(),
+    bannersDe(c, ['carrossel', 'meio', 'fim']),
   ])
   const produtos = todos.results
   const destaques = produtos.filter((p) => p.destaque)
   const vitrine = (destaques.length ? destaques : produtos).slice(0, 12)
   const porCategoria = new Map<string, Produto[]>()
   for (const p of produtos) if (p.categoria_id) porCategoria.set(p.categoria_id, [...(porCategoria.get(p.categoria_id) ?? []), p])
-  const linkBanner = loja.banner_link ? (loja.banner_link.startsWith('/') ? ir(base, loja.banner_link) : loja.banner_link) : ir(base, '/produtos')
+  const capa = banners.carrossel[0]
+  const origem = new URL(c.req.url).origin
 
   return pagina(
     c,
@@ -212,26 +251,32 @@ app.get('/', async (c) => {
       secao: '/',
       descricao: loja.descricao || `Material digital da ${loja.nome}, para baixar na hora.`,
       canonica: absoluta(c, '/'),
-      imagem: loja.banner_key ? `${new URL(c.req.url).origin}${urlImagem(loja.banner_key)}` : undefined,
-      jsonld: { '@context': 'https://schema.org', '@type': 'Store', name: loja.nome, url: absoluta(c, '/'), description: loja.descricao || undefined },
+      imagem: capa ? `${origem}${urlImagem(capa.imagem_key)}` : undefined,
+      jsonld: {
+        '@context': 'https://schema.org',
+        '@type': 'Store',
+        name: loja.nome,
+        url: absoluta(c, '/'),
+        description: loja.descricao || undefined,
+        logo: loja.logo_key ? `${origem}${urlImagem(loja.logo_key)}` : undefined,
+        image: capa ? `${origem}${urlImagem(capa.imagem_key)}` : undefined,
+        email: loja.email_contato || undefined,
+        telephone: loja.whatsapp ? `+${loja.whatsapp}` : undefined,
+        sameAs: loja.instagram ? [`https://www.instagram.com/${loja.instagram}/`] : undefined,
+      },
     },
     <>
-      {loja.banner_key ? (
+      {capa ? (
         <section class="banner">
           {/* O banner é imagem: o título da página vai escrito para o Google e o leitor de tela. */}
           <h1 class="sr-only">{loja.chamada_titulo || loja.nome}</h1>
-          <a href={linkBanner}>
-            <picture>
-              {loja.banner_celular_key && <source media="(max-width: 640px)" srcset={urlImagem(loja.banner_celular_key)} />}
-              <img src={urlImagem(loja.banner_key)} alt={loja.chamada_texto || loja.chamada_titulo || `Ver os produtos da ${loja.nome}`} />
-            </picture>
-          </a>
+          <Carrossel banners={banners.carrossel} base={base} />
         </section>
       ) : (
         <section class="chamada">
           <h1>{loja.chamada_titulo || loja.nome}</h1>
           <p>{loja.chamada_texto || loja.descricao || 'Material digital para baixar na hora.'}</p>
-          <a class="btn" href={linkBanner}>
+          <a class="btn" href={ir(base, '/produtos')}>
             Ver os produtos
           </a>
         </section>
@@ -239,7 +284,7 @@ app.get('/', async (c) => {
 
       {vitrine.length ? (
         <Bloco
-          titulo={destaques.length ? 'Mais vendidos' : 'Novidades'}
+          titulo={tema.titulo_destaques || (destaques.length ? 'Mais vendidos' : 'Novidades')}
           acao={
             <span class="bloco__acoes">
               <a href={ir(base, '/produtos')}>Ver tudo</a>
@@ -262,7 +307,9 @@ app.get('/', async (c) => {
         </Bloco>
       )}
 
-      {cats.length > 0 && (
+      <GradeBanners banners={banners.meio} base={base} />
+
+      {tema.mostrar_categorias && cats.length > 0 && (
         <Bloco titulo="Navegue por categorias">
           <ul class="bolinhas">
             {cats.map((k) => {
@@ -280,7 +327,8 @@ app.get('/', async (c) => {
         </Bloco>
       )}
 
-      {cats.length > 1 &&
+      {tema.mostrar_blocos_categoria &&
+        cats.length > 1 &&
         cats.map((k) => {
           const itens = (porCategoria.get(k.id) ?? []).slice(0, 12)
           if (!itens.length) return null
@@ -304,9 +352,13 @@ app.get('/', async (c) => {
           )
         })}
 
-      <Bloco titulo="Como funciona?" class="bloco--centro">
-        <ComoFunciona />
-      </Bloco>
+      <GradeBanners banners={banners.fim} base={base} />
+
+      {tema.mostrar_como_funciona && (
+        <Bloco titulo="Como funciona?" class="bloco--centro">
+          <ComoFunciona />
+        </Bloco>
+      )}
     </>,
   )
 })
@@ -329,11 +381,12 @@ async function listar(c: C, o: { categoria?: Categoria; q?: string }) {
   }
   const ordem = c.req.query('ordem')
   const orderBy = ordem === 'menor' ? 'preco_centavos ASC' : ordem === 'maior' ? 'preco_centavos DESC' : 'destaque DESC, criado_em DESC'
-  const [r, cats] = await Promise.all([
+  const [r, cats, banners] = await Promise.all([
     c.env.DB.prepare(`SELECT * FROM produtos WHERE ${conds.join(' AND ')} ORDER BY ${orderBy} LIMIT 300`)
       .bind(...args)
       .all<Produto>(),
     categorias(c),
+    o.q ? null : bannersDe(c, ['produtos']),
   ])
   const titulo = o.categoria ? o.categoria.nome : o.q ? `Busca: ${o.q}` : 'Todos os produtos'
   return pagina(
@@ -345,6 +398,8 @@ async function listar(c: C, o: { categoria?: Categoria; q?: string }) {
       canonica: absoluta(c, o.categoria ? `/categoria/${o.categoria.slug}` : '/produtos'),
       indexar: !o.q,
     },
+    <>
+    {banners && <GradeBanners banners={banners.produtos} base={base} />}
     <Bloco>
       <nav class="trilha" aria-label="Você está em">
         <a href={ir(base, '/')}>Início</a>
@@ -407,7 +462,8 @@ async function listar(c: C, o: { categoria?: Categoria; q?: string }) {
           </a>
         </div>
       )}
-    </Bloco>,
+    </Bloco>
+    </>,
   )
 }
 
@@ -1339,6 +1395,40 @@ const INSTITUCIONAIS: Record<string, { titulo: string; corpo: (l: Loja, base: st
   contato: { titulo: 'Contato', corpo: (l, b) => <Contato l={l} base={b} /> },
 }
 
+// ── páginas criadas pela lojista ───────────────────────────────────────────
+
+/** Linha "[banners]" no texto da página marca onde entram os banners dela. */
+const MARCA_BANNERS = /^\s*\[banners\]\s*$/im
+
+app.get('/pagina/:slug', async (c) => {
+  const l = c.get('loja')
+  const base = c.get('base')
+  const pg = await c.env.DB.prepare('SELECT * FROM paginas WHERE loja_id = ? AND slug = ? AND publicada = 1').bind(l.id, c.req.param('slug')).first<Pagina>()
+  if (!pg) return naoEncontrado(c)
+  const { pagina: bs } = await bannersDe(c, ['pagina'], pg.id)
+  const partes = pg.conteudo.split(MARCA_BANNERS)
+  const antes = partes[0] ?? ''
+  const depois = partes.length > 1 ? partes.slice(1).join('\n\n') : null
+  return pagina(
+    c,
+    { titulo: pg.titulo, descricao: resumir(pg.conteudo.replace(MARCA_BANNERS, '')), canonica: absoluta(c, `/pagina/${pg.slug}`), secao: `/pagina/${pg.slug}` },
+    <Bloco>
+      <article class="texto">
+        <h1>{pg.titulo}</h1>
+        <TextoRico texto={antes} />
+        {depois === null ? (
+          <GradeBanners banners={bs} base={base} />
+        ) : (
+          <>
+            <GradeBanners banners={bs} base={base} />
+            <TextoRico texto={depois} />
+          </>
+        )}
+      </article>
+    </Bloco>,
+  )
+})
+
 app.get('/sobre', (c) => {
   const l = c.get('loja')
   if (!l.sobre.trim()) return naoEncontrado(c)
@@ -1389,9 +1479,10 @@ app.get('/robots.txt', (c) => {
 
 app.get('/sitemap.xml', async (c) => {
   const loja = c.get('loja')
-  const [ps, cats] = await Promise.all([
+  const [ps, cats, pgs] = await Promise.all([
     c.env.DB.prepare(`SELECT slug, atualizado_em FROM produtos WHERE ${VITRINE}`).bind(loja.id).all<{ slug: string; atualizado_em: string }>(),
     categorias(c),
+    c.env.DB.prepare('SELECT slug, atualizada_em FROM paginas WHERE loja_id = ? AND publicada = 1').bind(loja.id).all<{ slug: string; atualizada_em: string }>(),
   ])
   const urls = [
     { loc: absoluta(c, '/'), mod: loja.atualizada_em },
@@ -1399,6 +1490,7 @@ app.get('/sitemap.xml', async (c) => {
     ...cats.map((k) => ({ loc: absoluta(c, `/categoria/${k.slug}`) })),
     ...ps.results.map((p) => ({ loc: absoluta(c, `/produto/${p.slug}`), mod: p.atualizado_em })),
     ...(loja.sobre ? [{ loc: absoluta(c, '/sobre') }] : []),
+    ...pgs.results.map((x) => ({ loc: absoluta(c, `/pagina/${x.slug}`), mod: x.atualizada_em })),
     { loc: absoluta(c, '/contato') },
   ]
   const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls

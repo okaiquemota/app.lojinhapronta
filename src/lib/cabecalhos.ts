@@ -4,7 +4,8 @@
  *
  *   plataforma  painel, cadastro, apresentação — só o próprio Worker, o
  *               anti-robô do Cloudflare e as fontes do Google
- *   vitrine     loja — o próprio Worker e, se a lojista ligar, o Google
+ *   vitrine     loja — o próprio Worker, as fontes do Google que a lojista
+ *               escolher e, se a lojista ligar, o Google
  *               Analytics e o Meta Pixel. A vitrine pode estar no domínio da lojista, então
  *               o HSTS não se estende aos subdomínios dela.
  */
@@ -40,7 +41,9 @@ const CSP_PLATAFORMA = [
 const CSP_VITRINE = [
   "default-src 'self'",
   "script-src 'self' https://www.googletagmanager.com https://connect.facebook.net",
-  "style-src 'self' 'unsafe-inline'",
+  // Google Fonts: as fontes que a lojista escolhe em Aparência (src/lib/tema.ts).
+  "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+  "font-src 'self' https://fonts.gstatic.com",
   "img-src 'self' data: https://*.google-analytics.com https://*.googletagmanager.com https://www.facebook.com",
   "connect-src 'self' https://*.google-analytics.com https://*.analytics.google.com https://*.googletagmanager.com https://www.facebook.com https://connect.facebook.net",
   "frame-ancestors 'none'",

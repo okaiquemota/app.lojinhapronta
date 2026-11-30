@@ -8,6 +8,7 @@
  */
 import type { Loja } from '../tipos'
 import { linkWhatsapp, whatsappVisivel } from '../lib/formato'
+import { temaDaLoja, urlFontes } from '../lib/tema'
 import { ir } from './layout'
 
 function quem(l: Loja) {
@@ -104,6 +105,9 @@ export function Privacidade({ l, base }: { l: Loja; base: string }) {
         {l.meta_pixel ? ' Usamos o Pixel da Meta (Facebook e Instagram) para medir visitas e compras que vêm dos nossos anúncios.' : ''} Dá para bloquear cookies nas configurações do
         navegador, mas aí o carrinho para de funcionar.
       </p>
+      {urlFontes(temaDaLoja(l)) && (
+        <p>As letras do site vêm do Google Fonts: para mostrar a página, o navegador baixa as fontes dos servidores do Google, que recebem o seu endereço de internet.</p>
+      )}
       <h2>Por quanto tempo guardamos</h2>
       <p>
         Os dados do pedido ficam guardados para que você possa baixar o arquivo de novo quando quiser. Dados fiscais e registros de acesso são mantidos pelos

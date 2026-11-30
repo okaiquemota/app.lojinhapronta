@@ -1,9 +1,10 @@
 import type { Child, PropsWithChildren } from 'hono/jsx'
 import { raw } from 'hono/html'
-import type { Env, Loja, Produto } from '../tipos'
+import type { Banner, Env, Loja, Produto } from '../tipos'
 import { linkWhatsapp, lista, reais } from '../lib/formato'
 import { urlImagem } from '../lib/lojas'
 import { urlEstatico } from '../estaticos'
+import { cssDoTema, temaDaLoja, urlFontes } from '../lib/tema'
 
 export type Meta = {
   titulo: string
@@ -73,15 +74,37 @@ export function IconeZap() {
   )
 }
 
-/** As duas cores da loja, escritas no <head>: todo o resto do visual sai delas. */
+/** As cores e o tema da loja, escritos no <head>: todo o resto do visual sai deles. */
 export function CoresDaLoja({ loja }: { loja: Loja }) {
-  return <style>{raw(`:root{--marca:${loja.cor_marca};--destaque:${loja.cor_destaque}}`)}</style>
+  const fontes = urlFontes(temaDaLoja(loja))
+  return (
+    <>
+      {fontes && <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="anonymous" />}
+      {fontes && <link rel="stylesheet" href={fontes} />}
+      <style>{raw(cssDoTema(loja))}</style>
+    </>
+  )
 }
 
+/** Ícone da aba: o quadrado que a lojista subiu, senão a logo, senão o da plataforma. */
+export function IconeDaLoja({ loja }: { loja: Loja }) {
+  const icone = loja.icone_key ?? loja.logo_key
+  return (
+    <>
+      <link rel="icon" href={icone ? urlImagem(icone) : urlEstatico('favicon-loja.svg')} />
+      {loja.icone_key && <link rel="apple-touch-icon" href={urlImagem(loja.icone_key)} />}
+    </>
+  )
+}
+
+export type LinkPagina = { titulo: string; slug: string; no_menu: number; no_rodape: number }
+
 export function Vitrine(
-  p: PropsWithChildren<{ env: Env; loja: Loja; base: string; meta: Meta; carrinho: number; categorias?: { nome: string; slug: string }[] }>,
+  p: PropsWithChildren<{ env: Env; loja: Loja; base: string; meta: Meta; carrinho: number; categorias?: { nome: string; slug: string }[]; paginas?: LinkPagina[] }>,
 ) {
   const { loja, base, meta } = p
+  const tema = temaDaLoja(loja)
+  const paginas = p.paginas ?? []
   const titulo = meta.titulo === loja.nome ? loja.nome : `${meta.titulo} · ${loja.nome}`
   const zap = loja.whatsapp ? linkWhatsapp(loja.whatsapp, `Oi! Vim pela loja ${loja.nome} e queria tirar uma dúvida.`) : ''
   const temSobre = loja.sobre.trim().length > 0
@@ -93,7 +116,11 @@ export function Vitrine(
     { caminho: '/', texto: 'Início' },
     { caminho: '/produtos', texto: 'Produtos' },
   ]
-  const menuFim = [...(temSobre ? [{ caminho: '/sobre', texto: 'Sobre' }] : []), { caminho: '/contato', texto: 'Contato' }]
+  const menuFim = [
+    ...paginas.filter((x) => x.no_menu).map((x) => ({ caminho: `/pagina/${x.slug}`, texto: x.titulo })),
+    ...(temSobre ? [{ caminho: '/sobre', texto: 'Sobre' }] : []),
+    { caminho: '/contato', texto: 'Contato' },
+  ]
   return (
     <>
       {raw('<!doctype html>')}
@@ -110,7 +137,7 @@ export function Vitrine(
             </noscript>
           ) : null}
           {meta.canonica && <link rel="canonical" href={meta.canonica} />}
-          <meta name="theme-color" content="#ffffff" />
+          <meta name="theme-color" content={tema.cabecalho === 'cor' ? loja.cor_marca : '#ffffff'} />
           <meta property="og:type" content="website" />
           <meta property="og:locale" content="pt_BR" />
           <meta property="og:site_name" content={loja.nome} />
@@ -119,14 +146,14 @@ export function Vitrine(
           {meta.imagem && <meta property="og:image" content={meta.imagem} />}
           {meta.canonica && <meta property="og:url" content={meta.canonica} />}
           <meta name="twitter:card" content={meta.imagem ? 'summary_large_image' : 'summary'} />
-          <link rel="icon" href={loja.logo_key ? urlImagem(loja.logo_key) : urlEstatico('favicon-loja.svg')} />
+          <IconeDaLoja loja={loja} />
           <link rel="stylesheet" href={urlEstatico('loja.css')} />
           <CoresDaLoja loja={loja} />
           {meta.jsonld && <script type="application/ld+json">{raw(JSON.stringify(meta.jsonld).replace(/</g, '\\u003c'))}</script>}
           {ga4 && <script async src={`https://www.googletagmanager.com/gtag/js?id=${ga4}`}></script>}
           <script src={urlEstatico('loja.js')} defer></script>
         </head>
-        <body data-ga4={ga4 ?? undefined} data-pixel={pixel ?? undefined} data-eventos={eventos}>
+        <body data-cabecalho={tema.cabecalho} data-rodape={tema.rodape} data-ga4={ga4 ?? undefined} data-pixel={pixel ?? undefined} data-eventos={eventos}>
           <a class="pular" href="#conteudo">
             Pular para o conteúdo
           </a>
@@ -228,6 +255,13 @@ export function Vitrine(
                       <a href={ir(base, '/sobre')}>Sobre</a>
                     </li>
                   )}
+                  {paginas
+                    .filter((x) => x.no_rodape)
+                    .map((x) => (
+                      <li>
+                        <a href={ir(base, `/pagina/${x.slug}`)}>{x.titulo}</a>
+                      </li>
+                    ))}
                   <li>
                     <a href={ir(base, '/meus-pedidos')}>Minhas compras</a>
                   </li>
@@ -393,6 +427,78 @@ export function SetasTrilho({ alvo }: { alvo: string }) {
         <Icone d={ICONES.seguir} />
       </button>
     </span>
+  )
+}
+
+/** Link de banner: caminho da loja (/produtos) ou endereço https. Vazio = sem link. */
+export function linkDoBanner(base: string, link: string): string {
+  if (!link) return ''
+  return link.startsWith('/') ? ir(base, link) : link
+}
+
+/** Uma imagem de banner, com a versão de celular quando houver. */
+export function ImagemBanner({ b, base, prioridade }: { b: Banner; base: string; prioridade?: boolean }) {
+  const img = (
+    <picture>
+      {b.imagem_celular_key && <source media="(max-width: 639px)" srcset={urlImagem(b.imagem_celular_key)} />}
+      <img
+        src={urlImagem(b.imagem_key)}
+        alt={b.texto}
+        loading={prioridade ? undefined : 'lazy'}
+        fetchpriority={prioridade ? 'high' : undefined}
+        decoding="async"
+      />
+    </picture>
+  )
+  const link = linkDoBanner(base, b.link)
+  const externo = /^https?:/.test(link)
+  return link ? (
+    <a class="banner-img" href={link} target={externo ? '_blank' : undefined} rel={externo ? 'noopener' : undefined}>
+      {img}
+    </a>
+  ) : (
+    <div class="banner-img">{img}</div>
+  )
+}
+
+/** Carrossel do topo. Um banner só vira imagem simples; com vários, o loja.js passa sozinho. */
+export function Carrossel({ banners, base }: { banners: Banner[]; base: string }) {
+  if (banners.length === 1) return <ImagemBanner b={banners[0]!} base={base} prioridade />
+  return (
+    <section class="carrossel" aria-roledescription="carrossel" aria-label="Destaques" data-carrossel>
+      <ul class="carrossel__trilho" data-carrossel-trilho>
+        {banners.map((b, i) => (
+          <li aria-roledescription="slide" aria-label={`${i + 1} de ${banners.length}`}>
+            <ImagemBanner b={b} base={base} prioridade={i === 0} />
+          </li>
+        ))}
+      </ul>
+      <button type="button" class="carrossel__seta carrossel__seta--voltar" data-carrossel-ir="-1" aria-label="Banner anterior" hidden>
+        <Icone d={ICONES.anterior} />
+      </button>
+      <button type="button" class="carrossel__seta carrossel__seta--avancar" data-carrossel-ir="1" aria-label="Próximo banner" hidden>
+        <Icone d={ICONES.seguir} />
+      </button>
+      <div class="carrossel__pontos" data-carrossel-pontos hidden>
+        {banners.map((_, i) => (
+          <button type="button" data-carrossel-ponto={String(i)} aria-label={`Ver o banner ${i + 1}`} aria-current={i === 0 ? 'true' : 'false'}></button>
+        ))}
+      </div>
+    </section>
+  )
+}
+
+/** Banners lado a lado: um ocupa a largura toda; dois, três ou quatro dividem a linha. */
+export function GradeBanners({ banners, base }: { banners: Banner[]; base: string }) {
+  if (!banners.length) return null
+  return (
+    <ul class="banners-grade" data-n={String(Math.min(banners.length, 6))}>
+      {banners.map((b) => (
+        <li>
+          <ImagemBanner b={b} base={base} />
+        </li>
+      ))}
+    </ul>
   )
 }
 

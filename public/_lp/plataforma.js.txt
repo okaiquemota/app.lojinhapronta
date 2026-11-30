@@ -520,3 +520,41 @@ document.addEventListener('input', (e) => {
     })
   }
 }
+
+// Aparência: prévia das fontes. Baixa do Google só a fonte escolhida, na hora.
+;(() => {
+  const previa = document.querySelector('[data-previa-fontes]')
+  if (!previa) return
+  const carregadas = new Set()
+  const aplicar = (select) => {
+    const o = select.selectedOptions[0]
+    if (!o) return
+    const familia = o.dataset.familia
+    if (familia && !carregadas.has(familia)) {
+      carregadas.add(familia)
+      const link = document.createElement('link')
+      link.rel = 'stylesheet'
+      link.href = `https://fonts.googleapis.com/css2?family=${encodeURIComponent(familia).replace(/%20/g, '+')}:wght@${o.dataset.pesos}&display=swap`
+      document.head.appendChild(link)
+    }
+    previa.querySelectorAll(`[data-previa-fonte="${select.name}"]`).forEach((el) => (el.style.fontFamily = o.dataset.pilha))
+    // Sem fonte própria nos títulos, eles seguem a do texto (como na loja).
+    if (select.name === 'fonte_texto') {
+      const tit = document.querySelector('[data-fonte=fonte_titulo]')
+      if (tit && !tit.selectedOptions[0]?.dataset.familia) previa.querySelector('[data-previa-fonte=fonte_titulo]').style.fontFamily = o.dataset.pilha
+    }
+  }
+  const selects = [...document.querySelectorAll('[data-fonte]')]
+  selects.forEach((s) => s.addEventListener('change', () => selects.forEach(aplicar)))
+  selects.forEach(aplicar)
+})()
+
+// Aparência: a cor do fundo só vale com "Outra cor".
+;(() => {
+  const modo = document.querySelector('select[name=fundo_modo]')
+  const cor = document.querySelector('[data-cor=fundo]')
+  if (!modo || !cor) return
+  const atualizar = () => (cor.closest('.campo').hidden = modo.value !== 'cor')
+  modo.addEventListener('change', atualizar)
+  atualizar()
+})()

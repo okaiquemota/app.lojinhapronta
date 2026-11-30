@@ -1,6 +1,7 @@
 import type { AppPainel } from './comum'
 import { tela } from './comum'
-import { AreaTexto, BarraAcoes, Botao, Campo, CampoArquivo, Cartao, Marcador, avisar } from '../ui'
+import { AreaTexto, BarraAcoes, Botao, Campo, CampoArquivo, Cartao, Marcador, Selecao, avisar } from '../ui'
+import { FONTES, lerTema, temaDaLoja } from '../../lib/tema'
 import { agora, campo, corValida, emailValido, normalizarWhatsapp, soNumeros, whatsappVisivel } from '../../lib/formato'
 import { apagar, arquivoEnviado, guardarImagem } from '../../lib/arquivos'
 import { urlImagem } from '../../lib/lojas'
@@ -21,29 +22,48 @@ const PALETAS = [
   { nome: 'Rosa', marca: '#6b2340', destaque: '#d6336c' },
 ]
 
-function linkValido(l: string): string {
+/** Lista de fontes com a família de cada uma, para a prévia ao vivo (plataforma.js). */
+function SelecaoFonte({ rotulo, nome, valor }: { rotulo: string; nome: string; valor: string }) {
+  const id = `c-${nome}`
+  return (
+    <div class="campo">
+      <label for={id}>{rotulo}</label>
+      <select id={id} name={nome} data-fonte={nome}>
+        {Object.entries(FONTES).map(([k, f]) => (
+          <option value={k} selected={k === valor} data-familia={f.familia ?? ''} data-pilha={f.pilha} data-pesos={f.pesos}>
+            {f.nome} · {f.estilo}
+          </option>
+        ))}
+      </select>
+    </div>
+  )
+}
+
+export function linkValido(l: string): string {
   if (!l) return ''
   if (l.startsWith('/') && !l.startsWith('//')) return l.slice(0, 300)
   if (/^https:\/\/[^\s]+$/.test(l)) return l.slice(0, 300)
   return ''
 }
 
-function CampoImagem({ rotulo, nome, atual, ajuda }: { rotulo: string; nome: string; atual: string | null; ajuda: string }) {
+export function CampoImagem({ rotulo, nome, atual, ajuda, semRemover }: { rotulo: string; nome: string; atual: string | null; ajuda: string; semRemover?: boolean }) {
   return (
     <div class="campo-imagem campo">
       {atual && (
         <div class="campo-imagem__atual">
           <img src={urlImagem(atual)} alt={`${rotulo} atual`} />
-          <label>
-            <input type="checkbox" name={`remover_${nome}`} value="1" /> Remover
-          </label>
+          {!semRemover && (
+            <label>
+              <input type="checkbox" name={`remover_${nome}`} value="1" /> Remover
+            </label>
+          )}
         </div>
       )}
       <CampoArquivo
         rotulo={atual ? `Trocar ${rotulo.toLowerCase()}` : rotulo}
         nome={nome}
         aceita="image/jpeg,image/png,image/webp"
-        reduzir={nome === 'logo' ? '600' : '2000'}
+        reduzir={nome === 'logo' ? '600' : nome === 'icone' ? '512' : nome === 'imagem_celular' ? '1200' : '2000'}
         ajuda={ajuda}
       />
     </div>
@@ -52,19 +72,28 @@ function CampoImagem({ rotulo, nome, atual, ajuda }: { rotulo: string; nome: str
 
 export function rotasLoja(app: AppPainel) {
   // ── aparência ────────────────────────────────────────────────────────────
-  app.get('/aparencia', (c) => {
+  app.get('/aparencia', async (c) => {
     const l = c.get('loja')
+    const t = temaDaLoja(l)
+    const nBanners = await c.env.DB.prepare('SELECT COUNT(*) AS n FROM banners WHERE loja_id = ? AND ativo = 1').bind(l.id).first<{ n: number }>()
+    const fundoModo = !t.cor_fundo ? 'auto' : t.cor_fundo === '#ffffff' ? 'branco' : 'cor'
     return tela(
       c,
       { ativo: 'aparencia', titulo: 'Aparência' },
       <form method="post" enctype="multipart/form-data" class="form pilha pilha--texto" data-enviando="Salvando…">
-        <Cartao titulo="Nome e logo">
+        <Cartao titulo="Nome, logo e ícone">
           <Campo rotulo="Nome da loja" nome="nome" valor={l.nome} obrigatorio max={60} />
           <Campo rotulo="Frase da loja" nome="descricao" valor={l.descricao} max={160} ajuda="Aparece no rodapé e no Google. Ex.: Material pedagógico para baixar e imprimir." />
-          <CampoImagem rotulo="Logo" nome="logo" atual={l.logo_key} ajuda="PNG com fundo transparente fica melhor. Sem logo, o nome aparece escrito." />
+          <CampoImagem rotulo="Logo" nome="logo" atual={l.logo_key} ajuda="PNG com fundo transparente fica melhor, uns 600 × 240 px. Sem logo, o nome aparece escrito." />
+          <CampoImagem
+            rotulo="Ícone da aba"
+            nome="icone"
+            atual={l.icone_key}
+            ajuda="Quadrado, 512 × 512 px. Aparece na aba do navegador, nos favoritos e no atalho da tela do celular. Sem ele, a loja usa a logo, que fica pequena demais se for larga."
+          />
         </Cartao>
 
-        <Cartao titulo="Cores" descricao="Escolha uma combinação pronta ou ajuste as duas cores.">
+        <Cartao titulo="Cores" descricao="Escolha uma combinação pronta ou ajuste cada cor.">
           <div class="paletas" role="group" aria-label="Combinações prontas">
             {PALETAS.map((p) => (
               <button
@@ -84,12 +113,29 @@ export function rotasLoja(app: AppPainel) {
             <div class="campo">
               <label for="c-cor_marca">Cor principal</label>
               <input id="c-cor_marca" type="color" name="cor_marca" value={l.cor_marca} data-cor="marca" />
-              <p class="campo__ajuda">Títulos, preço, rodapé.</p>
+              <p class="campo__ajuda">Títulos, preço, menu e rodapé.</p>
             </div>
             <div class="campo">
               <label for="c-cor_destaque">Cor dos botões</label>
               <input id="c-cor_destaque" type="color" name="cor_destaque" value={l.cor_destaque} data-cor="destaque" />
               <p class="campo__ajuda">“Comprar agora”. Precisa ser escura o bastante para o texto branco.</p>
+            </div>
+          </div>
+          <div class="linha-campos">
+            <Selecao
+              rotulo="Fundo da página"
+              nome="fundo_modo"
+              valor={fundoModo}
+              opcoes={[
+                { valor: 'auto', texto: 'Cinza claro com a cor da loja' },
+                { valor: 'branco', texto: 'Branco' },
+                { valor: 'cor', texto: 'Outra cor' },
+              ]}
+            />
+            <div class="campo">
+              <label for="c-cor_fundo">Cor do fundo</label>
+              <input id="c-cor_fundo" type="color" name="cor_fundo" value={t.cor_fundo || '#f4f1ec'} data-cor="fundo" />
+              <p class="campo__ajuda">Vale com “Outra cor”. Prefira um tom bem claro: os produtos ficam em cartões brancos.</p>
             </div>
           </div>
           <div class="previa-cores" style={`--marca:${l.cor_marca};--destaque:${l.cor_destaque}`} data-previa aria-label="Prévia das cores">
@@ -102,12 +148,75 @@ export function rotasLoja(app: AppPainel) {
           </div>
         </Cartao>
 
-        <Cartao titulo="Chamada da página inicial" descricao="Com banner, ele aparece no lugar da chamada. Sem banner, a chamada é desenhada com as suas cores.">
-          <Campo rotulo="Título" nome="chamada_titulo" valor={l.chamada_titulo} max={80} placeholder={`Bem-vinda à ${l.nome}`} />
-          <Campo rotulo="Texto" nome="chamada_texto" valor={l.chamada_texto} max={160} placeholder="Material digital para baixar na hora" />
-          <CampoImagem rotulo="Banner (computador)" nome="banner" atual={l.banner_key} ajuda="Largo, 1600 × 500 px. Evite texto pequeno: no celular ele encolhe." />
-          <CampoImagem rotulo="Banner (celular)" nome="banner_celular" atual={l.banner_celular_key} ajuda="Opcional. Mais alto, 1080 × 1080 px." />
-          <Campo rotulo="Link do banner" nome="banner_link" valor={l.banner_link} max={300} placeholder="/produtos" ajuda="Para onde o banner leva. Ex.: /categoria/pascoa" />
+        <Cartao titulo="Letras" descricao="Fontes do Google, escolhidas para ler bem no celular. Use no máximo duas: uma para os títulos e outra para o texto.">
+          <div class="linha-campos">
+            <SelecaoFonte rotulo="Títulos" nome="fonte_titulo" valor={t.fonte_titulo} />
+            <SelecaoFonte rotulo="Texto" nome="fonte_texto" valor={t.fonte_texto} />
+          </div>
+          <div class="previa-fontes" data-previa-fontes>
+            <strong data-previa-fonte="fonte_titulo">Kit de atividades para imprimir</strong>
+            <p data-previa-fonte="fonte_texto">Material digital para baixar na hora. Pague por Pix e receba o arquivo no seu e-mail.</p>
+          </div>
+          <Selecao
+            rotulo="Títulos das seções"
+            nome="titulos"
+            valor={t.titulos}
+            opcoes={[
+              { valor: 'normal', texto: 'Como escrito (Mais vendidos)' },
+              { valor: 'maiusculas', texto: 'Em maiúsculas (MAIS VENDIDOS)' },
+            ]}
+          />
+        </Cartao>
+
+        <Cartao titulo="Estilo">
+          <div class="linha-campos">
+            <Selecao
+              rotulo="Cabeçalho"
+              nome="cabecalho"
+              valor={t.cabecalho}
+              opcoes={[
+                { valor: 'claro', texto: 'Branco' },
+                { valor: 'cor', texto: 'Na cor principal' },
+              ]}
+            />
+            <Selecao
+              rotulo="Rodapé"
+              nome="rodape"
+              valor={t.rodape}
+              opcoes={[
+                { valor: 'claro', texto: 'Branco' },
+                { valor: 'escuro', texto: 'Escuro' },
+                { valor: 'cor', texto: 'Na cor principal' },
+              ]}
+            />
+            <Selecao
+              rotulo="Cantos"
+              nome="cantos"
+              valor={t.cantos}
+              opcoes={[
+                { valor: 'retos', texto: 'Retos' },
+                { valor: 'suaves', texto: 'Levemente arredondados' },
+                { valor: 'redondos', texto: 'Bem arredondados' },
+              ]}
+            />
+          </div>
+        </Cartao>
+
+        <Cartao
+          titulo="Página inicial"
+          descricao={
+            <>
+              Os banners (carrossel do topo e os do meio da página) ficam em <a href="/painel/banners">Banners</a>
+              {nBanners?.n ? `: ${nBanners.n} no ar.` : '.'}
+            </>
+          }
+        >
+          <Campo rotulo="Título da chamada" nome="chamada_titulo" valor={l.chamada_titulo} max={80} placeholder={`Bem-vinda à ${l.nome}`} ajuda="Sem banner no carrossel, a chamada aparece no topo, desenhada com as suas cores." />
+          <Campo rotulo="Texto da chamada" nome="chamada_texto" valor={l.chamada_texto} max={160} placeholder="Material digital para baixar na hora" />
+          <Campo rotulo="Título da vitrine de destaques" nome="titulo_destaques" valor={t.titulo_destaques} max={40} placeholder="Mais vendidos" />
+          <Marcador nome="mostrar_categorias" marcado={t.mostrar_categorias} rotulo="Mostrar “Navegue por categorias”" />
+          <Marcador nome="mostrar_blocos_categoria" marcado={t.mostrar_blocos_categoria} rotulo="Mostrar uma fileira de produtos para cada categoria" />
+          <Marcador nome="mostrar_como_funciona" marcado={t.mostrar_como_funciona} rotulo="Mostrar “Como funciona?” (compra, download e impressão)" />
         </Cartao>
 
         <Cartao titulo="Faixa de aviso" descricao="Barra fina no topo de todas as páginas. Vazia, não aparece.">
@@ -133,14 +242,28 @@ export function rotasLoja(app: AppPainel) {
       marca: corValida(String(f.cor_marca)) ? String(f.cor_marca).toLowerCase() : l.cor_marca,
       destaque: corValida(String(f.cor_destaque)) ? String(f.cor_destaque).toLowerCase() : l.cor_destaque,
     }
+    const modo = String(f.fundo_modo ?? 'auto')
+    const tema = lerTema({
+      fonte_titulo: String(f.fonte_titulo ?? ''),
+      fonte_texto: String(f.fonte_texto ?? ''),
+      cor_fundo: modo === 'branco' ? '#ffffff' : modo === 'cor' ? String(f.cor_fundo ?? '') : '',
+      cabecalho: String(f.cabecalho ?? ''),
+      rodape: String(f.rodape ?? ''),
+      cantos: String(f.cantos ?? ''),
+      titulos: String(f.titulos ?? ''),
+      titulo_destaques: campo(f.titulo_destaques, 40),
+      mostrar_categorias: !!f.mostrar_categorias,
+      mostrar_blocos_categoria: !!f.mostrar_blocos_categoria,
+      mostrar_como_funciona: !!f.mostrar_como_funciona,
+    })
 
-    // Cada imagem é tratada sozinha: se uma falhar, o resto (textos, cores e as
-    // outras imagens) é salvo do mesmo jeito, e o aviso diz qual não entrou.
-    const imagens: Record<'logo' | 'banner' | 'banner_celular', string | null> = { logo: l.logo_key, banner: l.banner_key, banner_celular: l.banner_celular_key }
-    const NOMES = { logo: 'o logo', banner: 'o banner do computador', banner_celular: 'o banner do celular' }
+    // Cada imagem é tratada sozinha: se uma falhar, o resto (textos, cores e a
+    // outra imagem) é salvo do mesmo jeito, e o aviso diz qual não entrou.
+    const imagens: Record<'logo' | 'icone', string | null> = { logo: l.logo_key, icone: l.icone_key }
+    const NOMES = { logo: 'o logo', icone: 'o ícone' }
     const velhas: string[] = []
     const falhas: string[] = []
-    for (const k of ['logo', 'banner', 'banner_celular'] as const) {
+    for (const k of ['logo', 'icone'] as const) {
       const novo = arquivoEnviado(f[k])
       try {
         if (novo) {
@@ -157,8 +280,8 @@ export function rotasLoja(app: AppPainel) {
     }
 
     await c.env.DB.prepare(
-      `UPDATE lojas SET nome = ?, descricao = ?, cor_marca = ?, cor_destaque = ?, logo_key = ?, banner_key = ?, banner_celular_key = ?,
-         banner_link = ?, chamada_titulo = ?, chamada_texto = ?, aviso = ?, aviso_link = ?, atualizada_em = ? WHERE id = ?`,
+      `UPDATE lojas SET nome = ?, descricao = ?, cor_marca = ?, cor_destaque = ?, logo_key = ?, icone_key = ?, tema = ?,
+         chamada_titulo = ?, chamada_texto = ?, aviso = ?, aviso_link = ?, atualizada_em = ? WHERE id = ?`,
     )
       .bind(
         nome,
@@ -166,9 +289,8 @@ export function rotasLoja(app: AppPainel) {
         cores.marca,
         cores.destaque,
         imagens.logo,
-        imagens.banner,
-        imagens.banner_celular,
-        linkValido(campo(f.banner_link, 300)),
+        imagens.icone,
+        JSON.stringify(tema),
         campo(f.chamada_titulo, 80),
         campo(f.chamada_texto, 160),
         campo(f.aviso, 100),
