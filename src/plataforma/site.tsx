@@ -226,7 +226,7 @@ const PERGUNTAS = [
  * que mais aparece na venda de PDF. Kiwify e Hotmart cobram a taxa por venda
  * aprovada (já com o processamento); Nuvemshop no plano Essencial com o Nuvem
  * Pago, que zera a tarifa por venda; Lojinha só paga a tarifa do Mercado Pago.
- * Mudou uma taxa? Troque aqui e em site.js (mesmos números nos data-*).
+ * Mudou uma taxa? Troque aqui: a linha de exemplo da tabela sai destes números.
  */
 const PIX_MP = 0.0099
 const CONCORRENTES = [
@@ -234,7 +234,8 @@ const CONCORRENTES = [
   { nome: 'Hotmart', mensal: 0, pct: 0.099, fixo: 249 },
   { nome: 'Nuvemshop Essencial', mensal: 6900, pct: PIX_MP, fixo: 0 },
 ]
-const CALC_PADRAO = { preco: 2000, vendas: 30 }
+/** O exemplo da tabela: 30 vendas de R$ 20 no mês. */
+const EXEMPLO = { preco: 2000, vendas: 30 }
 
 /** Quanto a lojista paga no mês, em centavos. */
 function custoMes(c: { mensal: number; pct: number; fixo: number }, preco: number, vendas: number) {
@@ -554,57 +555,11 @@ export function PaginaInicial({ env, planos }: { env: Env; planos: Plano[] }) {
             <section class="secao secao--sol" id="comparar" aria-labelledby="titulo-comparar">
               <div class="container">
                 <Cabecalho
+                  centro
                   id="titulo-comparar"
                   titulo="Quanto fica com você em cada venda"
-                  texto="Plataforma de infoproduto não cobra mensalidade, mas fica com um pedaço de cada PDF. Em material barato, esse pedaço passa de 20%. Faça a conta com o seu preço."
+                  texto="Plataforma de infoproduto não cobra mensalidade, mas fica com um pedaço de cada PDF. Em material barato, esse pedaço passa de 20%."
                 />
-                <div class="calculo" data-calculo data-pix={PIX_MP} data-lojinha={menor} data-concorrentes={JSON.stringify(CONCORRENTES)}>
-                  <div class="calculo__campos">
-                    <label class="calculo__campo">
-                      <span>Preço do seu material</span>
-                      <span class="calculo__entrada">
-                        <span aria-hidden="true">R$</span>
-                        <input type="text" inputmode="decimal" value={(CALC_PADRAO.preco / 100).toFixed(2).replace('.', ',')} data-preco aria-label="Preço do material em reais" />
-                      </span>
-                    </label>
-                    <label class="calculo__campo">
-                      <span>Vendas por mês</span>
-                      <span class="calculo__entrada">
-                        <input type="text" inputmode="numeric" value={String(CALC_PADRAO.vendas)} data-vendas aria-label="Vendas por mês" />
-                      </span>
-                    </label>
-                    <p class="calculo__resumo" data-resumo aria-live="polite">
-                      Na Lojinha Pronta você guarda{' '}
-                      <strong>
-                        {reais(
-                          custoMes(CONCORRENTES[0], CALC_PADRAO.preco, CALC_PADRAO.vendas) -
-                            custoMes({ mensal: menor, pct: PIX_MP, fixo: 0 }, CALC_PADRAO.preco, CALC_PADRAO.vendas),
-                        )}{' '}
-                        a mais por mês
-                      </strong>{' '}
-                      do que na Kiwify.
-                    </p>
-                  </div>
-                  <ul class="calculo__barras" aria-label="Quanto fica com você no mês, em cada plataforma">
-                    {[{ nome: 'Lojinha Pronta', mensal: menor, pct: PIX_MP, fixo: 0 }, ...CONCORRENTES].map((c, i) => {
-                      const bruto = CALC_PADRAO.preco * CALC_PADRAO.vendas
-                      const custo = custoMes(c, CALC_PADRAO.preco, CALC_PADRAO.vendas)
-                      const fica = bruto - custo
-                      return (
-                        <li class={i === 0 ? 'calculo__nossa' : undefined} data-linha style={`--parte:${Math.max(0, fica / bruto).toFixed(4)}`}>
-                          <span class="calculo__nome">{c.nome}</span>
-                          <span class="calculo__trilho" aria-hidden="true">
-                            <span class="calculo__barra"></span>
-                          </span>
-                          <span class="calculo__valores">
-                            <strong class="num" data-fica>{reais(fica)}</strong> ficam com você, <span class="num" data-custo>{reais(custo)}</span> de custo
-                          </span>
-                        </li>
-                      )
-                    })}
-                  </ul>
-                </div>
-
                 <div class="compara">
                   <table class="compara__tabela">
                     <caption class="sr-only">Lojinha Pronta comparada com Kiwify, Hotmart e Nuvemshop</caption>
@@ -617,6 +572,22 @@ export function PaginaInicial({ env, planos }: { env: Env; planos: Plano[] }) {
                       </tr>
                     </thead>
                     <tbody>
+                      <tr class="compara__exemplo">
+                        <th scope="row">
+                          Custo no mês com {EXEMPLO.vendas} vendas de {reais(EXEMPLO.preco)}
+                        </th>
+                        <td class="compara__nossa" data-rotulo="Lojinha Pronta">
+                          <strong>{reais(custoMes({ mensal: menor, pct: PIX_MP, fixo: 0 }, EXEMPLO.preco, EXEMPLO.vendas))}</strong>
+                        </td>
+                        <td data-rotulo="Kiwify e Hotmart">
+                          <strong>
+                            {reais(custoMes(CONCORRENTES[0], EXEMPLO.preco, EXEMPLO.vendas))} a {reais(custoMes(CONCORRENTES[1], EXEMPLO.preco, EXEMPLO.vendas))}
+                          </strong>
+                        </td>
+                        <td data-rotulo="Nuvemshop">
+                          <strong>{reais(custoMes(CONCORRENTES[2], EXEMPLO.preco, EXEMPLO.vendas))}</strong>
+                        </td>
+                      </tr>
                       {TABELA_COMPARA.map((l) => (
                         <tr>
                           <th scope="row">{l.item}</th>
