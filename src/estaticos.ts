@@ -22,32 +22,41 @@ import siteCss from '../public/_lp/site.css'
 import siteJs from '../public/_lp/site.js.txt'
 import ogPng from '../public/_lp/og.png'
 import iconePng from '../public/_lp/icone-180.png'
-// Inter (latim, 400/500/600) servida daqui, não do Google: o painel deixa de
-// esperar dois domínios de fora antes de aparecer. Licença OFL em fontes/.
-import inter400 from '../public/_lp/fontes/inter-400.woff2'
-import inter500 from '../public/_lp/fontes/inter-500.woff2'
-import inter600 from '../public/_lp/fontes/inter-600.woff2'
+// A Loja do Kiwi no celular, para a apresentação (recorte do print da vitrine).
+import kiwiWebp from '../public/_lp/kiwi-celular.webp'
+// As fontes da casa servidas daqui, não do Google: painel e apresentação não
+// esperam domínio de fora antes de aparecer. Instrument Sans no texto e na
+// interface; Bricolage Grotesque nos títulos. Variáveis (um arquivo cobre
+// todos os pesos), só latim. Licença OFL em fontes/.
+import instrumentSans from '../public/_lp/fontes/instrument-sans.woff2'
+import bricolage from '../public/_lp/fontes/bricolage-grotesque.woff2'
 
 const CSS = 'text/css; charset=utf-8'
 const JS = 'text/javascript; charset=utf-8'
 const SVG = 'image/svg+xml'
 const PNG = 'image/png'
+const WEBP = 'image/webp'
 const WOFF2 = 'font/woff2'
 
-const ARQ_INTER: Record<string, ArrayBuffer> = { 'inter-400.woff2': inter400, 'inter-500.woff2': inter500, 'inter-600.woff2': inter600 }
+/** Arquivo, família e faixa de pesos de cada fonte da casa. */
+const ARQ_FONTES: Record<string, { corpo: ArrayBuffer; familia: string; pesos: string }> = {
+  'instrument-sans.woff2': { corpo: instrumentSans, familia: 'Instrument Sans', pesos: '400 700' },
+  'bricolage-grotesque.woff2': { corpo: bricolage, familia: 'Bricolage Grotesque', pesos: '500 800' },
+}
 
 const FONTES: Record<string, { corpo: string | ArrayBuffer; tipo: string }> = {
-  ...Object.fromEntries(Object.entries(ARQ_INTER).map(([nome, corpo]) => [nome, { corpo, tipo: WOFF2 }])),
-  'plataforma.css': { corpo: `${interCss()}\n${tokensCss}\n${plataformaCss}`, tipo: CSS },
+  ...Object.fromEntries(Object.entries(ARQ_FONTES).map(([nome, f]) => [nome, { corpo: f.corpo, tipo: WOFF2 }])),
+  'plataforma.css': { corpo: `${fontesCss()}\n${tokensCss}\n${plataformaCss}`, tipo: CSS },
   'plataforma.js': { corpo: plataformaJs, tipo: JS },
   'loja.css': { corpo: `${tokensCss}\n${lojaCss}`, tipo: CSS },
   'loja.js': { corpo: lojaJs, tipo: JS },
-  'site.css': { corpo: `${tokensCss}\n${siteCss}`, tipo: CSS },
+  'site.css': { corpo: `${fontesCss()}\n${tokensCss}\n${siteCss}`, tipo: CSS },
   'site.js': { corpo: siteJs, tipo: JS },
   'favicon.svg': { corpo: favicon, tipo: SVG },
   'favicon-loja.svg': { corpo: faviconLoja, tipo: SVG },
   'og.png': { corpo: ogPng, tipo: PNG },
   'icone-180.png': { corpo: iconePng, tipo: PNG },
+  'kiwi-celular.webp': { corpo: kiwiWebp, tipo: WEBP },
 }
 
 /** FNV-1a de 32 bits: rápido, síncrono e bom o bastante para versão de cache. */
@@ -67,12 +76,11 @@ function resumo(conteudo: string | ArrayBuffer): string {
   return (h >>> 0).toString(36)
 }
 
-/** @font-face da Inter apontando para os arquivos daqui, já com a versão no endereço. */
-function interCss(): string {
-  return Object.entries(ARQ_INTER)
-    .map(([nome, corpo]) => {
-      const peso = nome.match(/\d+/)![0]
-      return `@font-face{font-family:'Inter';font-style:normal;font-weight:${peso};font-display:swap;src:url(/_lp/${nome}?v=${resumo(corpo)}) format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}`
+/** @font-face das fontes da casa apontando para os arquivos daqui, já com a versão no endereço. */
+function fontesCss(): string {
+  return Object.entries(ARQ_FONTES)
+    .map(([nome, { corpo, familia, pesos }]) => {
+      return `@font-face{font-family:'${familia}';font-style:normal;font-weight:${pesos};font-display:swap;src:url(/_lp/${nome}?v=${resumo(corpo)}) format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}`
     })
     .join('\n')
 }

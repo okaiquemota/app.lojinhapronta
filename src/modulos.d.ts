@@ -19,3 +19,7 @@ declare module '*.woff2' {
   const dados: ArrayBuffer
   export default dados
 }
+declare module '*.webp' {
+  const conteudo: ArrayBuffer
+  export default conteudo
+}
