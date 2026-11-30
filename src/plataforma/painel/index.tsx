@@ -1,7 +1,6 @@
 import { Hono } from 'hono'
 import type { Env, VarsPlataforma } from '../../tipos'
-import { usuarioDaSessao } from '../../lib/sessao'
-import { lojaDoDono } from '../../lib/lojas'
+import { usuarioELojaDaSessao } from '../../lib/sessao'
 import { TelaCentral } from '../layout'
 import { rotasInicio } from './inicio'
 import { rotasProdutos } from './produtos'
@@ -19,12 +18,12 @@ import { rotasPaginas } from './paginas'
 const painel = new Hono<{ Bindings: Env; Variables: VarsPlataforma }>()
 
 painel.use('*', async (c, next) => {
-  const u = await usuarioDaSessao(c)
-  if (!u) {
+  const s = await usuarioELojaDaSessao(c)
+  if (!s) {
     const url = new URL(c.req.url)
     return c.redirect(`/entrar?volta=${encodeURIComponent(url.pathname + url.search)}`)
   }
-  const loja = await lojaDoDono(c.env, u.id)
+  const { usuario: u, loja } = s
   if (!loja) {
     return c.html(
       <TelaCentral titulo="Conta sem loja">
