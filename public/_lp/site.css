@@ -229,6 +229,44 @@ ul, ol { margin: 0; padding: 0; list-style: none; }
 .plano .lista-check { flex: 1; padding-top: var(--e-5); border-top: 1px solid var(--borda); font-size: var(--t-3); }
 .plano__obs { text-align: center; font-size: var(--t-2); color: var(--texto-3); }
 
+/* Lojinha Pronta x concorrentes */
+.calculo { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--e-6); max-width: 46rem; margin-inline: auto; padding: clamp(var(--e-5), 3vw, var(--e-8)); border: 1px solid var(--borda); border-radius: var(--r-4); background: var(--superficie); }
+.calculo__campos { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr)); min-width: 0; gap: var(--e-4); }
+.calculo__campo { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--e-2); font-size: var(--t-3); font-weight: var(--peso-medio); color: var(--texto-2); }
+.calculo__entrada { display: flex; align-items: center; gap: var(--e-2); height: var(--controle-grande); padding-inline: var(--e-4); border: 1px solid var(--borda-forte); border-radius: var(--r-2); background: var(--superficie); font-size: var(--t-5); color: var(--texto); }
+.calculo__entrada:focus-within { border-color: var(--marca); box-shadow: 0 0 0 3px color-mix(in srgb, var(--marca) 20%, transparent); }
+.calculo__entrada input { flex: 1; min-width: 0; border: 0; background: none; font: inherit; color: inherit; font-variant-numeric: tabular-nums; }
+.calculo__entrada input:focus { outline: none; }
+.calculo__tabela, .compara__tabela { width: 100%; border-collapse: collapse; font-size: var(--t-3); }
+.calculo__tabela th, .calculo__tabela td, .compara__tabela th, .compara__tabela td { padding: var(--e-3) var(--e-2); border-bottom: 1px solid var(--borda); text-align: left; vertical-align: top; }
+.calculo__tabela thead th, .compara__tabela thead th { font-size: var(--t-2); font-weight: var(--peso-medio); color: var(--texto-3); }
+.calculo__tabela .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.calculo__tabela tbody th { font-weight: var(--peso-medio); }
+.calculo__nossa th, .calculo__nossa td { font-weight: var(--peso-forte); color: var(--marca); }
+.calculo__nossa { background: color-mix(in srgb, var(--agua) 8%, var(--superficie)); }
+.calculo__resumo { padding: var(--e-4) var(--e-5); border-radius: var(--r-3); background: var(--sol-claro); font-size: var(--t-4); text-align: center; color: var(--texto-2); }
+.calculo__resumo strong { color: var(--texto); }
+.compara { max-width: 62rem; margin: var(--e-10) auto 0; border: 1px solid var(--borda); border-radius: var(--r-4); background: var(--superficie); }
+.compara__tabela th, .compara__tabela td { padding: var(--e-4); }
+.compara__tabela tbody th { font-weight: var(--peso-forte); color: var(--texto); }
+.compara__tabela td { color: var(--texto-2); }
+.compara__tabela tr:last-child th, .compara__tabela tr:last-child td { border-bottom: 0; }
+.compara__nossa { background: color-mix(in srgb, var(--agua) 8%, var(--superficie)); }
+.compara__tabela td.compara__nossa { font-weight: var(--peso-medio); color: var(--texto); }
+.compara__tabela thead .compara__nossa { color: var(--marca); font-weight: var(--peso-forte); }
+@media (max-width: 639px) {
+  .calculo__tabela { font-size: var(--t-2); }
+  .calculo__tabela th, .calculo__tabela td { padding-inline: var(--e-1); }
+  .compara__tabela thead { display: none; }
+  .compara__tabela, .compara__tabela tbody, .compara__tabela tr, .compara__tabela th, .compara__tabela td { display: block; }
+  .compara__tabela tr { padding-block: var(--e-2); border-bottom: 1px solid var(--borda); }
+  .compara__tabela tr:last-child { border-bottom: 0; }
+  .compara__tabela th, .compara__tabela td { padding: var(--e-1) var(--e-4); border: 0; }
+  .compara__tabela tbody th { padding-top: var(--e-3); }
+  .compara__tabela td::before { content: attr(data-rotulo) ": "; font-weight: var(--peso-medio); color: var(--texto-3); }
+  .compara__tabela td.compara__nossa { margin-inline: var(--e-2); border-radius: var(--r-2); padding-inline: var(--e-2); }
+}
+
 /* dúvidas */
 .faq { display: grid; grid-template-columns: minmax(0, .8fr) minmax(0, 1.2fr); gap: var(--e-12); align-items: start; }
 @media (max-width: 959px) { .faq { grid-template-columns: 1fr; gap: 0; } }

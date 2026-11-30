@@ -76,4 +76,32 @@ document.documentElement.classList.add('js')
     )
     secoes.forEach((s) => obs.observe(s))
   }
+  // Lojinha Pronta x concorrentes: refaz a conta com o preço e as vendas da pessoa.
+  const calc = document.querySelector('[data-calculo]')
+  if (calc) {
+    const pix = Number(calc.dataset.pix)
+    const nossa = { mensal: Number(calc.dataset.lojinha), pct: pix, fixo: 0 }
+    const outras = JSON.parse(calc.dataset.concorrentes)
+    const todas = [nossa, ...outras]
+    const linhas = calc.querySelectorAll('tbody tr')
+    const resumo = calc.querySelector('[data-resumo]')
+    const reais = (c) => (c / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
+    const custo = (p, preco, n) => Math.round(p.mensal + n * (preco * p.pct + p.fixo))
+    const refazer = () => {
+      const preco = Math.round(Number(calc.querySelector('[data-preco]').value.replace(',', '.')) * 100)
+      const n = Math.round(Number(calc.querySelector('[data-vendas]').value))
+      if (!(preco > 0) || !(n > 0)) return
+      todas.forEach((p, i) => {
+        const c = custo(p, preco, n)
+        linhas[i].querySelector('[data-custo]').textContent = reais(c)
+        linhas[i].querySelector('[data-fica]').textContent = reais(preco * n - c)
+      })
+      const dif = custo(outras[0], preco, n) - custo(nossa, preco, n)
+      resumo.innerHTML =
+        dif > 0
+          ? `Na Lojinha Pronta você guarda <strong>${reais(dif)} a mais por mês</strong> do que na Kiwify.`
+          : `Vendendo pouco assim, a Kiwify sai ${reais(-dif)} mais barata no mês. Com mais vendas a conta vira: a Lojinha não leva nada de cada venda.`
+    }
+    calc.addEventListener('input', refazer)
+  }
 })()
