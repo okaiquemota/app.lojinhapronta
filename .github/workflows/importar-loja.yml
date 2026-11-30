@@ -4,9 +4,15 @@
 # antigo (bucket lojadokiwi-produtos). Ver README, "Importar a Loja do Kiwi".
 #
 # Rodar: Actions → Importar loja → Run workflow. Comece com "simular" ligado.
+#
+# Todo dia de manhã ele roda sozinho com "só novos": o produto da semana entra
+# na Loja do Kiwi no dia seguinte ao merge do PR da fábrica, sem mexer no que
+# já estava na loja (preço ou texto trocado no painel continua como está).
 name: Importar loja
 
 on:
+  schedule:
+    - cron: '23 10 * * *'   # 7h23 em Brasília
   workflow_dispatch:
     inputs:
       loja:
@@ -24,6 +30,10 @@ on:
         description: Só mostrar o que faria, sem gravar nada
         type: boolean
         default: true
+      so_novos:
+        description: Só os produtos que ainda não estão na loja (não mexe nos que já estão)
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -41,7 +51,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/checkout@v4
         with:
-          repository: ${{ inputs.origem }}
+          repository: ${{ inputs.origem || 'okaiquemota/app.lojadokiwi' }}
           path: .origem
       - uses: actions/setup-node@v4
         with:
@@ -50,11 +60,14 @@ jobs:
       - run: npm ci
       - name: Importar
         env:
-          LOJA: ${{ inputs.loja }}
+          # Na rodada diária não há inputs: loja kiwi, só novos, gravando de verdade.
+          LOJA: ${{ inputs.loja || 'kiwi' }}
           SO: ${{ inputs.so }}
-          SIMULAR: ${{ inputs.simular }}
+          SIMULAR: ${{ github.event_name == 'workflow_dispatch' && inputs.simular || false }}
+          SO_NOVOS: ${{ github.event_name == 'schedule' || inputs.so_novos }}
         run: |
           args=(--loja "$LOJA" --origem .origem --remote)
           if [ -n "$SO" ]; then args+=(--so "$SO"); fi
+          if [ "$SO_NOVOS" = "true" ]; then args+=(--so-novos); fi
           if [ "$SIMULAR" = "true" ]; then args+=(--simular); fi
           node ferramentas/importar-loja.mjs "${args[@]}"

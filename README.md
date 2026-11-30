@@ -415,6 +415,11 @@ Sem nada no computador: **Actions → Importar loja → Run workflow**
 (`.github/workflows/importar-loja.yml`) roda o mesmo script com os secrets da
 Cloudflare da publicação. Comece com *simular* ligado e veja o log.
 
+Ele também roda sozinho todo dia às 7h23 com `--so-novos`: só cadastra os
+produtos do catálogo que ainda não estão na loja, sem mexer nos que já estão
+(preço ou texto trocado no painel continua valendo). É assim que o produto da
+semana da fábrica entra na Loja do Kiwi depois do merge do PR dele.
+
 Crie a loja pelo cadastro antes. O PDF vem de `fabrica/saida/`; se não estiver
 lá, com `--remote` ele é baixado do cofre antigo (`lojadokiwi-produtos`).
 `--so <id>` importa um produto só, e `--local` grava no banco do `npm run dev`.
