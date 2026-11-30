@@ -114,6 +114,7 @@
   --anel: 0 0 0 3px rgb(26 90 114 / .25);
   --duracao: .15s;
   --curva: cubic-bezier(.2, 0, 0, 1);
+  --curva-mola: cubic-bezier(.34, 1.4, .64, 1); /* passa um pouco do ponto e volta */
 }
 
 /* base comum ---------------------------------------------------------------- */

@@ -155,8 +155,12 @@ vai na frente de cada folha de estilo. Regras da casa:
   as fontes que a lojista escolhe
 - nada de rótulo em caixa alta acima de título; número em sequência só onde a
   coisa é mesmo uma sequência (os passos)
-- movimento sem clique só na capa (os avisos de venda chegando); nada de
-  seção que aparece ao rolar
+- a apresentação tem movimento: a capa monta ao abrir, os blocos entram ao
+  rolar (`site.js` marca `.surge`/`.visto`, sem JS fica tudo visível) e o
+  painel troca de tela com view transition. Todo movimento fica dentro de
+  `prefers-reduced-motion: no-preference`
+- a barra de rolagem do menu lateral fica escondida; em tela baixa o menu
+  aperta para caber
 - sombra só no que flutua (diálogo, barra de salvar, menu aberto)
 - na vitrine, toda cor vem de `--marca` e `--destaque`, que a lojista escolhe
 - a vitrine segue o desenho da Loja do Kiwi de antes: fundo cinza quente, cada

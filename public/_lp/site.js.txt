@@ -89,3 +89,31 @@ document.documentElement.classList.add('js')
     calc.addEventListener('input', refazer)
   }
 })()
+
+// Blocos que entram ao rolar (o movimento em si está no fim de site.css).
+// Só marca quem ainda está abaixo da tela: o que já aparece não pisca.
+;(() => {
+  if (!('IntersectionObserver' in window) || matchMedia('(prefers-reduced-motion: reduce)').matches) return
+  const grupos = [
+    '.secao__cabecalho', '.beneficios > li', '.passo', '.incluso__grupo', '.faixa-cta', '.caso__texto',
+    '.plano', '.calculo__campos', '.calculo__barras', '.compara', '.faq__item', '.sobre__carta', '.cta',
+  ]
+  const ver = new IntersectionObserver(
+    (entradas) => {
+      for (const e of entradas) {
+        if (!e.isIntersecting) continue
+        e.target.classList.add('visto')
+        ver.unobserve(e.target)
+      }
+    },
+    { rootMargin: '0px 0px -12% 0px' },
+  )
+  for (const el of document.querySelectorAll(grupos.join(','))) {
+    if (el.getBoundingClientRect().top < innerHeight * 0.88) continue
+    // irmãos do mesmo tipo entram um depois do outro
+    const irmaos = [...el.parentElement.children].filter((x) => x.tagName === el.tagName && x.classList[0] === el.classList[0])
+    el.style.setProperty('--i', String(Math.min(irmaos.indexOf(el), 5)))
+    el.classList.add('surge')
+    ver.observe(el)
+  }
+})()
