@@ -127,7 +127,7 @@ export function rotasPaginas(app: AppPainel) {
     const url = urlDaLoja(c.env, c.get('loja'))
     return tela(
       c,
-      { ativo: 'paginas', titulo: 'Páginas', acoes: <a class="botao botao--primario" href="/painel/paginas/nova">Nova página</a> },
+      { ativo: 'paginas', titulo: 'Páginas', acoes: <a class="botao botao--principal" href="/painel/paginas/nova">Nova página</a> },
       <div class="pilha pilha--texto">
         <Cartao
           titulo="Suas páginas"
