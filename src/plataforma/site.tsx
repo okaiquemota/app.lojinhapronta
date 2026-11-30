@@ -468,7 +468,7 @@ export function PaginaInicial({ env, planos }: { env: Env; planos: Plano[] }) {
               <div class="container caso">
                 <figure class="iphone caso__celular">
                   <div class="iphone__tela">
-                    <img src={urlEstatico('kiwi-celular.webp')} width="390" height="800" loading="lazy" decoding="async" alt="Página inicial da Loja do Kiwi no celular: banner do kit de atividades bíblicas e a fileira dos mais vendidos, com preço e Download na hora." />
+                    <img src={urlEstatico('kiwi-celular.webp')} width="375" height="780" loading="lazy" decoding="async" alt="Página inicial da Loja do Kiwi no celular: banner do kit de atividades bíblicas e a fileira dos mais vendidos, com preço e Download na hora." />
                   </div>
                 </figure>
                 <div class="caso__texto">
