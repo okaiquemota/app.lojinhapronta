@@ -23,8 +23,8 @@ ${AVISOS.map(
   .join('\n')}
 </ol>`
 
-export const CELULAR = `<div class="celular" aria-hidden="true">
-  <div class="celular__tela">
+export const CELULAR = `<div class="iphone celular" aria-hidden="true">
+  <div class="iphone__tela celular__tela">
     <p class="celular__data">segunda-feira</p>
     <p class="celular__hora">7:02</p>
     ${AVISOS_VENDA}
