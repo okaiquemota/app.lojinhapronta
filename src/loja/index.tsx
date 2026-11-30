@@ -509,7 +509,7 @@ app.get('/produto/:slug', async (c) => {
     c,
     {
       titulo: p.nome,
-      descricao: p.resumo || resumir(p.descricao) || `${p.nome} — ${loja.nome}`,
+      descricao: p.resumo || resumir(p.descricao) || `${p.nome} · ${loja.nome}`,
       canonica: absoluta(c, `/produto/${p.slug}`),
       imagem: imagens[0] ? `${origem}${urlImagem(imagens[0])}` : undefined,
       eventos: [{ ga: 'view_item', meta: 'ViewContent', valor: p.preco_centavos, ids: [p.id], itens: [{ id: p.id, nome: p.nome, preco: p.preco_centavos }] }],

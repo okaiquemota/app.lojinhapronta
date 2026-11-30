@@ -39,7 +39,7 @@ export async function iniciarAssinatura(env: Env, loja: Loja, plano: Plano, emai
     metadata: { loja_id: loja.id, plano_id: plano.id },
     subscription_data: {
       metadata: { loja_id: loja.id, plano_id: plano.id },
-      description: `${plano.nome} — ${loja.nome}`.slice(0, 200),
+      description: `${plano.nome} · ${loja.nome}`.slice(0, 200),
       trial_end: comTeste ? fimTeste : undefined,
     },
     allow_promotion_codes: 'true',

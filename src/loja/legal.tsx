@@ -52,7 +52,7 @@ export function Privacidade({ l, base }: { l: Loja; base: string }) {
             <tr>
               <td>Dados de pagamento</td>
               <td>No checkout do Mercado Pago</td>
-              <td>Processar o Pix, o cartão ou o boleto — ficam com o Mercado Pago, não com esta loja</td>
+              <td>Processar o Pix, o cartão ou o boleto: ficam com o Mercado Pago, não com esta loja</td>
             </tr>
             <tr>
               <td>Histórico de pedidos</td>
@@ -71,26 +71,26 @@ export function Privacidade({ l, base }: { l: Loja; base: string }) {
       <h2>Com que base legal tratamos esses dados</h2>
       <ul>
         <li>
-          <strong>Execução de contrato</strong> — nome, e-mail e histórico de pedidos: sem eles não há como entregar o que você comprou.
+          <strong>Execução de contrato:</strong> nome, e-mail e histórico de pedidos: sem eles não há como entregar o que você comprou.
         </li>
         <li>
-          <strong>Obrigação legal</strong> — guardamos registros de acesso e dados fiscais pelo prazo que a lei exige.
+          <strong>Obrigação legal:</strong> guardamos registros de acesso e dados fiscais pelo prazo que a lei exige.
         </li>
         <li>
-          <strong>Legítimo interesse</strong> — dados de navegação, para manter o site funcionando e seguro.
+          <strong>Legítimo interesse:</strong> dados de navegação, para manter o site funcionando e seguro.
         </li>
       </ul>
       <h2>Com quem compartilhamos</h2>
       <p>Só com quem precisa para a loja funcionar, e só o necessário:</p>
       <ul>
         <li>
-          <strong>Mercado Pago</strong> — processa a cobrança.
+          <strong>Mercado Pago:</strong> processa a cobrança.
         </li>
         <li>
-          <strong>Lojinha Pronta</strong> — plataforma que hospeda esta loja e guarda os pedidos.
+          <strong>Lojinha Pronta:</strong> plataforma que hospeda esta loja e guarda os pedidos.
         </li>
         <li>
-          <strong>Serviço de envio de e-mail</strong> — entrega as mensagens automáticas do pedido.
+          <strong>Serviço de envio de e-mail:</strong> entrega as mensagens automáticas do pedido.
         </li>
       </ul>
       <p>Não vendemos e não alugamos seus dados para ninguém.</p>
@@ -100,7 +100,7 @@ export function Privacidade({ l, base }: { l: Loja; base: string }) {
       </p>
       <h2>Cookies</h2>
       <p>
-        Usamos um cookie para guardar o seu carrinho — sem ele a compra não completa.
+        Usamos um cookie para guardar o seu carrinho, sem ele a compra não completa.
         {l.ga4 ? ' Também usamos o Google Analytics, que conta visitas sem identificar você pelo nome.' : ''}
         {l.meta_pixel ? ' Usamos o Pixel da Meta (Facebook e Instagram) para medir visitas e compras que vêm dos nossos anúncios.' : ''} Dá para bloquear cookies nas configurações do
         navegador, mas aí o carrinho para de funcionar.
@@ -123,7 +123,7 @@ export function Privacidade({ l, base }: { l: Loja; base: string }) {
         <li>saber com quem compartilhamos seus dados.</li>
       </ul>
       <p>
-        Para exercer qualquer um deles, escreva para <Email l={l} />. Respondemos em até 15 dias. Se pedir a exclusão, você perde o acesso aos arquivos comprados —
+        Para exercer qualquer um deles, escreva para <Email l={l} />. Respondemos em até 15 dias. Se pedir a exclusão, você perde o acesso aos arquivos comprados,
         guarde-os no seu computador antes.
       </p>
       <h2>Mudanças nesta política</h2>
@@ -160,19 +160,19 @@ export function Reembolso({ l, base }: { l: Loja; base: string }) {
       <h2>Como o dinheiro volta</h2>
       <ul>
         <li>
-          <strong>Pix</strong> — devolvido pelo Mercado Pago para a mesma conta, em até 5 dias úteis.
+          <strong>Pix:</strong> devolvido pelo Mercado Pago para a mesma conta, em até 5 dias úteis.
         </li>
         <li>
-          <strong>Cartão de crédito</strong> — o estorno é feito na hora do nosso lado; quem devolve é a operadora, e costuma aparecer na fatura seguinte ou na outra.
+          <strong>Cartão de crédito:</strong> o estorno é feito na hora do nosso lado; quem devolve é a operadora, e costuma aparecer na fatura seguinte ou na outra.
         </li>
         <li>
-          <strong>Boleto</strong> — devolvido por Pix ou transferência, na conta que você indicar, em até 5 dias úteis.
+          <strong>Boleto:</strong> devolvido por Pix ou transferência, na conta que você indicar, em até 5 dias úteis.
         </li>
       </ul>
       <p>Depois do reembolso, o acesso ao arquivo é encerrado e o download deixa de funcionar.</p>
       <h2>Se o problema for o arquivo, resolvemos antes</h2>
       <p>
-        Arquivo que não abre, download que não completa, e-mail que não chegou: isso é caso de conserto. Fale com a gente e reenviamos — normalmente no mesmo dia.
+        Arquivo que não abre, download que não completa, e-mail que não chegou: isso é caso de conserto. Fale com a gente e reenviamos, normalmente no mesmo dia.
         Se mesmo assim não resolver, devolvemos o dinheiro, mesmo passados os 7 dias.
       </p>
       <p>
@@ -195,7 +195,7 @@ export function Termos({ l, base }: { l: Loja; base: string }) {
       </p>
       <h2>O que vendemos</h2>
       <p>
-        Material digital: arquivos para baixar. Não enviamos nada pelos Correios e não há frete. A descrição de cada produto diz o formato e o que está incluído —
+        Material digital: arquivos para baixar. Não enviamos nada pelos Correios e não há frete. A descrição de cada produto diz o formato e o que está incluído,
         leia antes de comprar.
       </p>
       <h2>Como funciona a compra</h2>
@@ -222,7 +222,7 @@ export function Termos({ l, base }: { l: Loja; base: string }) {
       <h2>Disponibilidade</h2>
       <p>
         Fazemos o possível para o site ficar sempre no ar, mas ele depende de serviços de terceiros. Se uma falha atrapalhar a entrega de um pedido pago,
-        resolvemos o pedido — reenviando o arquivo ou devolvendo o dinheiro.
+        resolvemos o pedido, reenviando o arquivo ou devolvendo o dinheiro.
       </p>
       <h2>Privacidade</h2>
       <p>
@@ -261,7 +261,7 @@ export function Contato({ l, base }: { l: Loja; base: string }) {
           </a>
         )}
       </div>
-      <p>Se for sobre um pedido, mande o número dele — está no e-mail de confirmação. Com o número, a gente resolve na primeira mensagem.</p>
+      <p>Se for sobre um pedido, mande o número dele: está no e-mail de confirmação. Com o número, a gente resolve na primeira mensagem.</p>
       <h2>Antes de escrever, talvez já esteja resolvido</h2>
       <ul>
         <li>
@@ -272,7 +272,7 @@ export function Contato({ l, base }: { l: Loja; base: string }) {
           <strong>Paguei no boleto e nada chegou.</strong> Boleto leva até 3 dias úteis para compensar. O acesso libera sozinho quando cair.
         </li>
         <li>
-          <strong>O arquivo não abre.</strong> Baixe pelo computador e abra com um leitor de PDF. Se continuar, escreva — a gente reenvia.
+          <strong>O arquivo não abre.</strong> Baixe pelo computador e abra com um leitor de PDF. Se continuar, escreva que a gente reenvia.
         </li>
       </ul>
       <h2>Quem somos</h2>

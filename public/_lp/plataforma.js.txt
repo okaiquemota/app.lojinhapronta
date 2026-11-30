@@ -505,18 +505,109 @@ document.addEventListener('input', (e) => {
   } catch {}
 })
 
-// Botão de ajuda (layout.tsx, BotaoAjuda): é um <details> e abre sem JS.
-// Aqui só fecha ao clicar fora e no Esc, devolvendo o foco ao botão.
+// Botão de ajuda (layout.tsx, BotaoAjuda): um chat com o suporte. É um <details>
+// e abre sem JS; aqui fecha ao clicar fora e no Esc, e monta a conversa: a
+// resposta rápida vira balão, e o que a lojista escreve ganha resposta pronta
+// quando bate com uma dúvida comum, ou vai para o WhatsApp já escrito.
 {
   const ajuda = document.querySelector('[data-ajuda]')
   if (ajuda) {
     document.addEventListener('click', (e) => {
-      if (ajuda.open && !ajuda.contains(e.target)) ajuda.open = false
+      // composedPath: a resposta rápida some do DOM no clique e ainda conta como dentro
+      if (ajuda.open && !e.composedPath().includes(ajuda)) ajuda.open = false
     })
     document.addEventListener('keydown', (e) => {
       if (e.key !== 'Escape' || !ajuda.open) return
       ajuda.open = false
       ajuda.querySelector('summary').focus()
+    })
+
+    const conversa = ajuda.querySelector('[data-conversa]')
+    const rapidas = ajuda.querySelector('[data-rapidas]')
+    const form = ajuda.querySelector('[data-escrever]')
+    const campo = form.querySelector('input')
+    const lento = !matchMedia('(prefers-reduced-motion: reduce)').matches
+    const descer = () => conversa.scrollTo({ top: conversa.scrollHeight, behavior: lento ? 'smooth' : 'auto' })
+    const balao = (quem, conteudo) => {
+      const b = document.createElement('div')
+      b.className = `balao balao--${quem}`
+      if (typeof conteudo === 'string') b.textContent = conteudo
+      else b.append(conteudo)
+      conversa.insertBefore(b, rapidas)
+      descer()
+      return b
+    }
+    // o suporte "digita" um instante antes de responder
+    const responder = (conteudo) => {
+      const pontos = balao('suporte', '')
+      pontos.classList.add('balao--digitando')
+      pontos.setAttribute('aria-label', 'digitando')
+      pontos.innerHTML = '<span></span><span></span><span></span>'
+      rapidas.hidden = true
+      setTimeout(() => {
+        pontos.remove()
+        balao('suporte', conteudo)
+        rapidas.hidden = !rapidas.querySelector('button')
+        descer()
+      }, lento ? 700 : 0)
+    }
+    const resposta = (i) => ajuda.querySelector(`template[data-resposta="${i}"]`).content.cloneNode(true)
+    const zap = (texto) => {
+      const url = `${ajuda.dataset.zap}?text=${encodeURIComponent(`${texto}\n\n${ajuda.dataset.contexto}`)}`
+      const frag = document.createDocumentFragment()
+      frag.append('Essa eu respondo pelo WhatsApp. Toque abaixo e a sua mensagem já vai escrita.')
+      const a = document.createElement('a')
+      a.className = 'botao botao--whats botao--largo'
+      a.href = url
+      a.target = '_blank'
+      a.rel = 'noopener'
+      a.textContent = 'Continuar no WhatsApp'
+      frag.append(a)
+      return frag
+    }
+    const normal = (t) => t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9 ]/g, ' ')
+    const IGNORAR = new Set(['a', 'o', 'e', 'de', 'do', 'da', 'que', 'como', 'eu', 'me', 'minha', 'meu', 'na', 'no', 'pra', 'para', 'um', 'uma', 'com', 'se', 'em', 'por', 'loja', 'lojinha', 'pronta', 'sumiu', 'nao', 'tem', 'ter', 'quero', 'posso', 'onde'])
+    const parecida = (texto) => {
+      const palavras = normal(texto).split(/\s+/).filter((p) => p.length > 2 && !IGNORAR.has(p))
+      let melhor = null
+      let nota = 0
+      for (const b of ajuda.querySelectorAll('[data-chaves]')) {
+        const chaves = normal(`${b.dataset.chaves} ${b.textContent}`).split(/\s+/)
+        const n = palavras.filter((p) => chaves.some((c) => c.length > 2 && (c.startsWith(p) || p.startsWith(c)))).length
+        if (n > nota) [melhor, nota] = [b, n]
+      }
+      return nota >= 1 ? melhor : null
+    }
+
+    rapidas.addEventListener('click', (e) => {
+      const b = e.target.closest('[data-pergunta]')
+      if (!b) return
+      balao('voce', b.textContent.trim())
+      b.remove()
+      responder(resposta(b.dataset.pergunta))
+    })
+    form.addEventListener('submit', (e) => {
+      e.preventDefault()
+      const texto = campo.value.trim()
+      if (!texto) return
+      campo.value = ''
+      balao('voce', texto)
+      const b = parecida(texto)
+      if (!b) return responder(zap(texto))
+      const frag = resposta(b.dataset.pergunta)
+      frag.append(document.createElement('br'), 'Se não era isso, ')
+      const a = document.createElement('a')
+      a.href = '#'
+      a.textContent = 'fale com a gente no WhatsApp'
+      a.addEventListener('click', (ev) => {
+        ev.preventDefault()
+        responder(zap(texto))
+      })
+      frag.append(a, '.')
+      responder(frag)
+    })
+    ajuda.addEventListener('toggle', () => {
+      if (ajuda.open && matchMedia('(pointer: fine)').matches) campo.focus()
     })
   }
 }

@@ -117,3 +117,10 @@ document.documentElement.classList.add('js')
     ver.observe(el)
   }
 })()
+
+// A Loja do Kiwi dentro do celular só "é usada" enquanto aparece na tela.
+;(() => {
+  const filme = document.querySelector('[data-kiwi-filme]')
+  if (!filme || !('IntersectionObserver' in window)) return
+  new IntersectionObserver(([e]) => filme.classList.toggle('rodando', e.isIntersecting), { threshold: 0.35 }).observe(filme)
+})()

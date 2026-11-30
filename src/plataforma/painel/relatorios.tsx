@@ -81,7 +81,7 @@ export function rotasRelatorios(app: AppPainel) {
           </div>
           <div class="numero">
             <span>Pedidos que viraram pagamento</span>
-            <strong>{conversao === null ? '—' : `${conversao}%`}</strong>
+            <strong>{conversao === null ? '-' : `${conversao}%`}</strong>
           </div>
         </div>
 

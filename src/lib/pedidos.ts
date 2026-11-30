@@ -356,7 +356,7 @@ export async function enviarEmailsDoPedido(env: Env, pedidoId: string, soComprad
     para: pedido.cliente_email,
     nomeRemetente: loja.nome,
     responderPara: loja.email_contato || dono?.email,
-    assunto: `Seu pedido nº ${pedido.numero} está liberado — ${loja.nome}`,
+    assunto: `Seu pedido nº ${pedido.numero} está liberado · ${loja.nome}`,
     html: moldeEmail({
       cor: loja.cor_marca,
       titulo: 'Pagamento confirmado. Seus arquivos estão prontos.',
