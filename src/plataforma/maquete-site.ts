@@ -10,20 +10,23 @@ const AVISOS = [
   { hora: '06:58', titulo: 'Nova venda no Pix', texto: 'Luciana comprou Planner 2027 e Jogos bíblicos, R$ 31,80. Arquivos entregues.' },
 ]
 
+/** Os avisos de venda, do mais novo para o mais antigo (também na tela de cadastro). */
+export const AVISOS_VENDA = `<ol class="notifs">
+${AVISOS.map(
+  (a, i) => `  <li class="notif" style="--ordem:${i}">
+    <span class="notif__selo">${SELO}</span>
+    <span class="notif__corpo"><b>${a.titulo}</b><span>${a.texto}</span></span>
+    <time class="notif__hora">${a.hora}</time>
+  </li>`,
+)
+  .reverse()
+  .join('\n')}
+</ol>`
+
 export const CELULAR = `<div class="celular" aria-hidden="true">
   <div class="celular__tela">
     <p class="celular__data">segunda-feira</p>
     <p class="celular__hora">7:02</p>
-    <ol class="celular__avisos">
-${AVISOS.map(
-  (a, i) => `      <li class="aviso" style="--ordem:${i}">
-        <span class="aviso__selo">${SELO}</span>
-        <span class="aviso__corpo"><b>${a.titulo}</b><span>${a.texto}</span></span>
-        <time class="aviso__hora">${a.hora}</time>
-      </li>`,
-)
-  .reverse()
-  .join('\n')}
-    </ol>
+    ${AVISOS_VENDA}
   </div>
 </div>`
