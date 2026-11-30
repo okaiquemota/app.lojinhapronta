@@ -75,7 +75,7 @@ export function rotasInicio(app: AppPainel) {
     inicioMes.setUTCDate(1)
     inicioMes.setUTCHours(3, 0, 0, 0) // meia-noite em Brasília
 
-    const [mes, pendentes, ultimos, ativos, totalProdutos, mp] = await Promise.all([
+    const [mes, pendentes, ultimos, ativos, totalProdutos, mp, testou] = await Promise.all([
       env.DB.prepare(`SELECT COUNT(*) AS n, COALESCE(SUM(total_centavos),0) AS soma FROM pedidos WHERE loja_id = ? AND status = 'pago' AND pago_em >= ?`)
         .bind(loja.id, inicioMes.toISOString())
         .first<{ n: number; soma: number }>(),
@@ -86,13 +86,27 @@ export function rotasInicio(app: AppPainel) {
       contarProdutosAtivos(env, loja.id),
       env.DB.prepare('SELECT COUNT(*) AS n FROM produtos WHERE loja_id = ? AND arquivado = 0').bind(loja.id).first<{ n: number }>(),
       contaConectada(env, loja.id),
+      // Compra de teste: qualquer pedido pago pela loja (reembolsado conta), sem venda manual nem material grátis.
+      env.DB.prepare(
+        `SELECT 1 AS ok FROM pedidos WHERE loja_id = ? AND status IN ('pago','reembolsado') AND COALESCE(metodo,'') NOT IN ('manual','gratis') LIMIT 1`,
+      )
+        .bind(loja.id)
+        .first<{ ok: number }>(),
     ])
 
     const url = urlDaLoja(env, loja)
     const assinatura = situacaoDaAssinatura(loja)
+    // Na ordem em que a lojista faz: sem dados e Mercado Pago não há venda; a
+    // compra de teste prova o caminho inteiro antes de divulgar.
     const passos = [
+      {
+        feito: !!(loja.documento && loja.email_contato && loja.whatsapp),
+        texto: 'Preencha os dados da loja',
+        href: '/painel/configuracoes',
+        detalhe: 'CPF ou CNPJ, e-mail e WhatsApp: entram nas páginas de privacidade, termos e contato.',
+      },
+      { feito: !!mp, texto: 'Conecte o Mercado Pago', href: '/painel/pagamentos', detalhe: 'É por onde o dinheiro chega na sua conta, sem taxa nossa.' },
       { feito: ativos > 0, texto: 'Cadastre o primeiro produto com o arquivo', href: '/painel/produtos/novo', detalhe: 'Foto, preço e o PDF que a cliente recebe.' },
-      { feito: !!mp, texto: 'Conecte o Mercado Pago', href: '/painel/pagamentos', detalhe: 'É por onde o dinheiro chega na sua conta.' },
       {
         feito: !!(loja.logo_key || loja.cor_marca !== '#124559' || loja.cor_destaque !== '#cf3f2b'),
         texto: 'Ponha sua logo e suas cores',
@@ -100,10 +114,10 @@ export function rotasInicio(app: AppPainel) {
         detalhe: 'A loja fica com a sua cara.',
       },
       {
-        feito: !!(loja.documento && loja.email_contato && loja.whatsapp),
-        texto: 'Preencha os dados da loja',
-        href: '/painel/configuracoes',
-        detalhe: 'CPF ou CNPJ, e-mail e WhatsApp: entram nas páginas de privacidade, termos e contato.',
+        feito: !!testou,
+        texto: 'Faça uma compra de teste',
+        href: url,
+        detalhe: 'Compre um produto seu (pode ser de R$ 1,00) e veja o que a cliente vê: Pix, e-mail e download. Depois, se quiser, devolva o valor pelo Mercado Pago.',
       },
       { feito: assinatura.tipo === 'assinante', texto: 'Escolha seu plano', href: '/painel/plano', detalhe: 'Para a loja continuar no ar depois do teste.' },
     ]
@@ -127,6 +141,14 @@ export function rotasInicio(app: AppPainel) {
               <button type="button" class="botao botao--secundario" data-copiar={url}>
                 <Icone nome="copiar" /> Copiar link
               </button>
+              <a
+                class="botao botao--secundario"
+                href={`https://wa.me/?text=${encodeURIComponent(`Minha loja de materiais está no ar! Dá uma olhada: ${url}`)}`}
+                target="_blank"
+                rel="noopener"
+              >
+                Mandar no WhatsApp
+              </a>
               <Botao href={url} alvo="_blank" tipo="principal" icone="externo">
                 Abrir loja
               </Botao>

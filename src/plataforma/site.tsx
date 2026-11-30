@@ -57,6 +57,7 @@ const LINKS = [
   { href: '#como-funciona', texto: 'Como funciona' },
   { href: '#incluso', texto: 'O que vem' },
   { href: '#preco', texto: 'Preço' },
+  { href: '#comparar', texto: 'Comparar' },
   { href: '#faq', texto: 'Dúvidas' },
 ]
 
@@ -214,6 +215,36 @@ const PERGUNTAS = [
 ]
 
 /** Organização, site e o produto (com o menor preço), para o Google entender a página. */
+/**
+ * Lojinha Pronta x concorrentes. Taxas públicas conferidas em 30/11/2026
+ * (estudo de concorrentes do projeto). Pix como forma de pagamento: é o meio
+ * que mais aparece na venda de PDF. Kiwify e Hotmart cobram a taxa por venda
+ * aprovada (já com o processamento); Nuvemshop no plano Essencial com o Nuvem
+ * Pago, que zera a tarifa por venda; Lojinha só paga a tarifa do Mercado Pago.
+ * Mudou uma taxa? Troque aqui e em site.js (mesmos números nos data-*).
+ */
+const PIX_MP = 0.0099
+const CONCORRENTES = [
+  { nome: 'Kiwify', mensal: 0, pct: 0.0899, fixo: 249 },
+  { nome: 'Hotmart', mensal: 0, pct: 0.099, fixo: 249 },
+  { nome: 'Nuvemshop Essencial', mensal: 6900, pct: PIX_MP, fixo: 0 },
+]
+const CALC_PADRAO = { preco: 2000, vendas: 30 }
+
+/** Quanto a lojista paga no mês, em centavos. */
+function custoMes(c: { mensal: number; pct: number; fixo: number }, preco: number, vendas: number) {
+  return Math.round(c.mensal + vendas * (preco * c.pct + c.fixo))
+}
+
+const TABELA_COMPARA: { item: string; lojinha: string; info: string; nuvem: string }[] = [
+  { item: 'Taxa por venda', lojinha: '0%', info: '8,99% a 9,9% + R$ 2,49', nuvem: '0% com Nuvem Pago, 2% com outro meio' },
+  { item: 'Mensalidade', lojinha: 'R$ 29,90', info: 'R$ 0', nuvem: 'R$ 69 (Essencial)' },
+  { item: 'Onde o dinheiro cai', lojinha: 'Na sua conta do Mercado Pago. Pix na hora', info: 'Na conta da plataforma. Cartão em 15 a 30 dias, saque pago', nuvem: 'No Nuvem Pago. Cartão de 2 a 30 dias, saque R$ 0,99' },
+  { item: 'Loja com todos os seus materiais', lojinha: 'Sim, feita para material digital', info: 'Uma página por produto', nuvem: 'Sim, pensada para produto físico' },
+  { item: 'Lista das suas clientes', lojinha: 'Sim, com planilha para baixar', info: 'Sim', nuvem: 'Sim' },
+  { item: 'Pra testar', lojinha: '7 dias grátis, sem cartão', info: 'Grátis, paga por venda', nuvem: 'Plano grátis ou 7 dias' },
+]
+
 function dadosEstruturados(env: Env, descricao: string, menorCentavos: number) {
   const site = `${env.SITE_URL}/`
   const org = { '@type': 'Organization', '@id': `${site}#organizacao`, name: 'Lojinha Pronta', url: site, logo: `${env.SITE_URL}${urlEstatico('icone-180.png')}` }
@@ -529,7 +560,103 @@ export function PaginaInicial({ env, planos }: { env: Env; planos: Plano[] }) {
               </div>
             </section>
 
-            <section class="secao secao--fundo" id="faq" aria-labelledby="titulo-faq">
+            <section class="secao secao--fundo" id="comparar" aria-labelledby="titulo-comparar">
+              <div class="container">
+                <Cabecalho
+                  id="titulo-comparar"
+                  rotulo="Lojinha Pronta x concorrentes"
+                  titulo="Quanto fica com você em cada venda"
+                  texto="Plataforma de infoproduto não cobra mensalidade, mas fica com um pedaço de cada PDF. Em material barato, esse pedaço passa de 20%. Faça a conta com o seu preço."
+                />
+                <div
+                  class="calculo reveal"
+                  data-calculo
+                  data-pix={PIX_MP}
+                  data-lojinha={menor}
+                  data-concorrentes={JSON.stringify(CONCORRENTES)}
+                >
+                  <div class="calculo__campos">
+                    <label class="calculo__campo">
+                      <span>Preço do seu material</span>
+                      <span class="calculo__entrada">
+                        <span aria-hidden="true">R$</span>
+                        <input type="text" inputmode="decimal" value={(CALC_PADRAO.preco / 100).toFixed(2).replace('.', ',')} data-preco aria-label="Preço do material em reais" />
+                      </span>
+                    </label>
+                    <label class="calculo__campo">
+                      <span>Vendas por mês</span>
+                      <span class="calculo__entrada">
+                        <input type="text" inputmode="numeric" value={String(CALC_PADRAO.vendas)} data-vendas aria-label="Vendas por mês" />
+                      </span>
+                    </label>
+                  </div>
+                  <div>
+                    <table class="calculo__tabela">
+                      <thead>
+                        <tr>
+                          <th scope="col">Plataforma</th>
+                          <th scope="col" class="num">Custo no mês</th>
+                          <th scope="col" class="num">Fica com você</th>
+                        </tr>
+                      </thead>
+                      <tbody aria-live="polite">
+                        {[{ nome: 'Lojinha Pronta', mensal: menor, pct: PIX_MP, fixo: 0 }, ...CONCORRENTES].map((c, i) => {
+                          const custo = custoMes(c, CALC_PADRAO.preco, CALC_PADRAO.vendas)
+                          return (
+                            <tr class={i === 0 ? 'calculo__nossa' : undefined}>
+                              <th scope="row">{c.nome}</th>
+                              <td class="num" data-custo>{reais(custo)}</td>
+                              <td class="num" data-fica>{reais(CALC_PADRAO.preco * CALC_PADRAO.vendas - custo)}</td>
+                            </tr>
+                          )
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+                  <p class="calculo__resumo" data-resumo>
+                    Na Lojinha Pronta você guarda{' '}
+                    <strong>
+                      {reais(
+                        custoMes(CONCORRENTES[0], CALC_PADRAO.preco, CALC_PADRAO.vendas) -
+                          custoMes({ mensal: menor, pct: PIX_MP, fixo: 0 }, CALC_PADRAO.preco, CALC_PADRAO.vendas),
+                      )}{' '}
+                      a mais por mês
+                    </strong>{' '}
+                    do que na Kiwify.
+                  </p>
+                </div>
+
+                <div class="compara reveal">
+                  <table class="compara__tabela">
+                    <thead>
+                      <tr>
+                        <th scope="col"><span class="sr-only">Item</span></th>
+                        <th scope="col" class="compara__nossa">Lojinha Pronta</th>
+                        <th scope="col">Kiwify e Hotmart</th>
+                        <th scope="col">Nuvemshop</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {TABELA_COMPARA.map((l) => (
+                        <tr>
+                          <th scope="row">{l.item}</th>
+                          <td class="compara__nossa" data-rotulo="Lojinha Pronta">{l.lojinha}</td>
+                          <td data-rotulo="Kiwify e Hotmart">{l.info}</td>
+                          <td data-rotulo="Nuvemshop">{l.nuvem}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+                <p class="secao__nota secao__nota--centro reveal">
+                  Taxas públicas de cada plataforma em novembro de 2026, com pagamento por Pix. Na Lojinha Pronta, o plano {planos.find((p) => p.preco_centavos === menor)?.nome ?? 'mais barato'} mais a tarifa do Pix
+                  do Mercado Pago (0,99%), que fica com ele. Kiwify e Hotmart: taxa por venda aprovada. Nuvemshop: plano Essencial com Nuvem Pago. As marcas citadas
+                  pertencem aos seus donos.
+                </p>
+              </div>
+            </section>
+
+            <section class="secao" id="faq" aria-labelledby="titulo-faq">
               <div class="container faq">
                 <Cabecalho
                   id="titulo-faq"
@@ -559,7 +686,7 @@ export function PaginaInicial({ env, planos }: { env: Env; planos: Plano[] }) {
               </div>
             </section>
 
-            <section class="secao" id="sobre" aria-labelledby="titulo-sobre">
+            <section class="secao secao--fundo" id="sobre" aria-labelledby="titulo-sobre">
               <div class="container sobre reveal">
                 <p class="rotulo">Sobre</p>
                 <h2 class="secao__titulo" id="titulo-sobre">
