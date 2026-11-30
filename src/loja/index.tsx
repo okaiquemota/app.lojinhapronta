@@ -18,6 +18,7 @@ import { campo, dataBR, dataHoraBR, emailValido, linkWhatsapp, lista, reais, tam
 import { contaConectada } from '../lib/conta-mp'
 import { ErroVenda, contaDoCarrinho, criarPedido, descontosDoPedido, itensDoPedido, pedidoPorToken, sincronizarPedido } from '../lib/pedidos'
 import { codigoDeCupom, nomeDaPromocao, type Calculo } from '../lib/descontos'
+import { ofertaDoCarrinho, type Oferta } from '../lib/oferta'
 import { enviarEmail, escaparHtml, moldeEmail } from '../lib/email'
 import { registrarTentativa, tentativasRecentes } from '../lib/sessao'
 import { urlDaLoja } from '../lib/dominio'
@@ -151,6 +152,23 @@ function gravarCupom(c: C, codigo: string) {
   setCookie(c, COOKIE_CUPOM, codigo, {
     path: c.get('base') || '/',
     maxAge: codigo ? 7 * 86400 : 0,
+    sameSite: 'Lax',
+    httpOnly: true,
+    secure: new URL(c.req.url).protocol === 'https:',
+  })
+}
+
+// Oferta do carrinho (order bump) que a compradora marcou: só o id do produto
+// oferecido. Preço e validade são refeitos do banco a cada conta.
+const COOKIE_OFERTA = 'lp_oferta'
+function lerOferta(c: C): string {
+  const v = getCookie(c, COOKIE_OFERTA) ?? ''
+  return /^[0-9a-f-]{36}$/.test(v) ? v : ''
+}
+function gravarOferta(c: C, id: string) {
+  setCookie(c, COOKIE_OFERTA, id, {
+    path: c.get('base') || '/',
+    maxAge: id ? 7 * 86400 : 0,
     sameSite: 'Lax',
     httpOnly: true,
     secure: new URL(c.req.url).protocol === 'https:',
@@ -713,18 +731,66 @@ async function produtosDoCarrinho(c: C): Promise<Produto[]> {
   return r.results
 }
 
-type Contas = { normal: Calculo & { codigoInexistente: boolean }; pix: (Calculo & { codigoInexistente: boolean }) | null }
+type Contas = {
+  normal: Calculo & { codigoInexistente: boolean }
+  pix: (Calculo & { codigoInexistente: boolean }) | null
+  /** Oferta do carrinho (order bump) e se a compradora marcou. */
+  oferta: Oferta | null
+  ofertaAceita: boolean
+}
 
 /** A conta do carrinho duas vezes quando a loja dá desconto no Pix: com e sem. */
 async function contasDoCarrinho(c: C, produtos: Produto[]): Promise<Contas> {
   const loja = c.get('loja')
-  const precos = produtos.map((p) => p.preco_centavos)
+  const marcada = lerOferta(c)
+  const oferta = produtos.length ? await ofertaDoCarrinho(c.env, loja.id, produtos, marcada) : null
+  const ofertaAceita = !!oferta && oferta.produto.id === marcada
+  const precos = [...produtos.map((p) => p.preco_centavos), ...(ofertaAceita ? [oferta!.preco] : [])]
   const cupom = lerCupom(c)
   const [normal, pix] = await Promise.all([
     contaDoCarrinho(c.env, loja, precos, { cupom }),
     loja.desconto_pix > 0 ? contaDoCarrinho(c.env, loja, precos, { cupom, comPix: true }) : null,
   ])
-  return { normal, pix: pix && pix.total < normal.total ? pix : null }
+  return { normal, pix: pix && pix.total < normal.total ? pix : null, oferta, ofertaAceita }
+}
+
+/** A caixinha "Leve também": um clique e o produto entra no mesmo pagamento. */
+function CaixaOferta({ c, oferta, aceita }: { c: C; oferta: Oferta; aceita: boolean }) {
+  const base = c.get('base')
+  const loja = c.get('loja')
+  const p = oferta.produto
+  const economia = p.preco_centavos - oferta.preco
+  return (
+    <form method="post" action={ir(base, '/carrinho/oferta')} class={`oferta${aceita ? ' oferta--marcada' : ''}`} id="oferta">
+      <input type="hidden" name="produto" value={p.id} />
+      <p class="oferta__selo">{economia > 0 ? `Oferta especial · economize ${reais(economia)}` : 'Aproveite e leve junto'}</p>
+      <div class="oferta__corpo">
+        <a href={ir(base, `/produto/${p.slug}`)} class="oferta__capa" tabindex={-1} aria-hidden="true">
+          <CapaProduto produto={p} loja={loja} />
+        </a>
+        <div class="oferta__texto">
+          <strong class="oferta__nome">{p.nome}</strong>
+          {p.resumo && <p class="oferta__resumo">{p.resumo}</p>}
+          <p class="oferta__preco">
+            {economia > 0 && (
+              <s>
+                <span class="sr-only">de </span>
+                {reais(p.preco_centavos)}
+              </s>
+            )}
+            <strong>+ {reais(oferta.preco)}</strong>
+          </p>
+        </div>
+      </div>
+      <label class="oferta__marcar">
+        <input type="checkbox" name="aceitar" value="1" checked={aceita} data-enviar-ao-mudar="" />
+        <span>{aceita ? 'Adicionado ao seu pedido' : 'Sim, quero levar também'}</span>
+      </label>
+      <noscript>
+        <button class="btn btn--secundario btn--pequeno">Atualizar o carrinho</button>
+      </noscript>
+    </form>
+  )
 }
 
 function LinhasDaConta({ conta }: { conta: Calculo }) {
@@ -813,11 +879,18 @@ function TelaCarrinho({
               </li>
             ))}
           </ul>
+          {contas.oferta && <CaixaOferta c={c} oferta={contas.oferta} aceita={contas.ofertaAceita} />}
           {conta.quase && (
             <AvisoLoja tipo="info">
               Falta {conta.quase.faltam === 1 ? '1 produto' : `${conta.quase.faltam} produtos`} para a promoção <strong>{nomeDaPromocao(conta.quase.promocao)}</strong>.{' '}
               <a href={ir(base, '/produtos')}>Ver produtos</a>
             </AvisoLoja>
+          )}
+          {contas.ofertaAceita && contas.oferta && (
+            <p class="carrinho__linha">
+              <span>{contas.oferta.produto.nome} (oferta)</span>
+              <span>+{reais(contas.oferta.preco)}</span>
+            </p>
           )}
           <LinhasDaConta conta={conta} />
           <p class="carrinho__total">
@@ -962,6 +1035,13 @@ app.post('/carrinho/cupom', async (c) => {
   return c.redirect(ir(base, '/carrinho'))
 })
 
+app.post('/carrinho/oferta', async (c) => {
+  const f = await c.req.parseBody()
+  const id = campo(f.produto, 40)
+  gravarOferta(c, f.aceitar && /^[0-9a-f-]{36}$/.test(id) ? id : '')
+  return c.redirect(ir(c.get('base'), '/carrinho#oferta'))
+})
+
 app.post('/finalizar', async (c) => {
   const f = await c.req.parseBody()
   const nome = campo(f.nome, 80)
@@ -980,9 +1060,11 @@ app.post('/finalizar', async (c) => {
     const { destino } = await criarPedido(c.env, c.get('loja'), produtos.map((p) => p.id), { nome, email }, origemVitrine(c), {
       cupom: lerCupom(c),
       comPix: f.pagar === 'pix',
+      oferta: contas.ofertaAceita ? contas.oferta!.produto.id : null,
     })
     gravarCarrinho(c, [])
     gravarCupom(c, '')
+    gravarOferta(c, '')
     return c.redirect(destino)
   } catch (e) {
     if (e instanceof ErroVenda) return refazer(e.message)

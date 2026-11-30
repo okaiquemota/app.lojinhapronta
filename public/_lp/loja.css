@@ -382,6 +382,35 @@ p { margin: 0; }
 .carrinho__pix, .compra__pix { font-size: var(--t-3); color: var(--texto-2); }
 .carrinho__pix { text-align: right; padding-top: var(--e-1); }
 .carrinho > div > .aviso { margin-top: var(--e-4); }
+/* Oferta do carrinho (order bump): caixinha tracejada na cor de destaque. */
+.oferta {
+  display: grid; gap: var(--e-3); margin-top: var(--e-5); padding: var(--e-4);
+  border: 2px dashed color-mix(in srgb, var(--destaque) 70%, var(--superficie)); border-radius: var(--r-3);
+  background: color-mix(in srgb, var(--destaque) 6%, var(--superficie));
+  scroll-margin-top: 8rem;
+}
+@media (max-width: 959px) { .oferta { scroll-margin-top: 15rem; } }
+.oferta--marcada { border-style: solid; border-color: var(--destaque); }
+.oferta__selo { width: fit-content; padding: .125rem var(--e-2); border-radius: var(--r-1); background: var(--destaque); color: var(--superficie); font-size: var(--t-1); font-weight: var(--peso-forte); letter-spacing: .02em; }
+.oferta__corpo { display: grid; grid-template-columns: 4.5rem minmax(0, 1fr); gap: var(--e-4); align-items: center; }
+.oferta__capa { display: block; aspect-ratio: 1; overflow: hidden; border-radius: var(--r-2); background: var(--marca-tinta); }
+.oferta__capa img { width: 100%; height: 100%; object-fit: cover; }
+.oferta__capa .capa-vazia__folha em { display: none; }
+.oferta__texto { display: grid; gap: var(--e-1); min-width: 0; }
+.oferta__nome { font-weight: var(--peso-forte); line-height: 1.3; }
+.oferta__resumo { font-size: var(--t-2); color: var(--texto-2); }
+.oferta__preco { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--e-2); font-variant-numeric: tabular-nums; }
+.oferta__preco s { font-size: var(--t-2); color: var(--texto-3); }
+.oferta__preco strong { font-size: var(--t-5); color: var(--marca-texto); }
+.oferta__marcar {
+  display: flex; align-items: center; gap: var(--e-3); min-height: 3rem; padding: var(--e-2) var(--e-4);
+  border-radius: var(--r-2); background: var(--superficie); border: 1px solid var(--borda-forte);
+  font-weight: var(--peso-forte); cursor: pointer; transition: border-color var(--duracao) var(--curva), background-color var(--duracao) var(--curva);
+}
+.oferta__marcar:hover { border-color: var(--destaque); }
+.oferta__marcar input { width: 1.375rem; height: 1.375rem; margin: 0; flex: none; accent-color: var(--destaque); cursor: pointer; }
+.oferta--marcada .oferta__marcar { border-color: var(--destaque); background: color-mix(in srgb, var(--destaque) 10%, var(--superficie)); }
+
 .cupom { display: grid; gap: var(--e-2); margin-top: var(--e-5); padding-top: var(--e-4); border-top: 1px solid var(--borda); }
 .cupom label { font-size: var(--t-3); font-weight: var(--peso-medio); }
 .cupom__linha { display: flex; gap: var(--e-2); }

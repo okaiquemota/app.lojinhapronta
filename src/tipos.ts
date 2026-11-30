@@ -171,6 +171,10 @@ export type Produto = {
   arquivado: number
   criado_em: string
   atualizado_em: string
+  /** Oferta no carrinho (order bump): produto sugerido a quem leva este. */
+  oferta_produto_id: string | null
+  /** Preço especial da oferta (NULL = preço normal do produto oferecido). */
+  oferta_preco_centavos: number | null
 }
 
 /** Arquivo a mais de um kit (o primeiro fica em produtos.arquivo_*). */
@@ -237,6 +241,8 @@ export type PedidoItem = {
   arquivo_nome: string | null
   limite_downloads: number | null
   downloads: number
+  /** 1 = entrou pela oferta do carrinho (order bump). */
+  oferta: number
 }
 
 /** Onde a requisição caiu: no painel da plataforma ou na vitrine de uma loja. */

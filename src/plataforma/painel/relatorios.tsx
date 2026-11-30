@@ -17,7 +17,7 @@ export function rotasRelatorios(app: AppPainel) {
     const desde12 = new Date(Date.parse(`${meses[0]}-01T03:00:00Z`)).toISOString()
     const desde30 = new Date(Date.now() - 30 * 86_400_000).toISOString()
 
-    const [porMes, trinta, criados30, top, formas, cupons] = await Promise.all([
+    const [porMes, trinta, criados30, top, formas, cupons, ofertas] = await Promise.all([
       env.DB.prepare(
         `SELECT substr(datetime(pago_em, '-3 hours'), 1, 7) AS mes, COUNT(*) AS n, COALESCE(SUM(total_centavos), 0) AS soma
            FROM pedidos WHERE loja_id = ? AND status = 'pago' AND pago_em >= ? GROUP BY mes`,
@@ -48,7 +48,18 @@ export function rotasRelatorios(app: AppPainel) {
       )
         .bind(loja.id, desde12)
         .all<{ codigo: string; n: number; desconto: number; soma: number }>(),
+      // Oferta do carrinho (order bump): quanto entrou a mais pela caixinha.
+      env.DB.prepare(
+        `SELECT i.produto_id AS id, MAX(i.nome) AS nome, COUNT(*) AS n, CAST(ROUND(SUM(${RECEITA_ITEM})) AS INTEGER) AS soma
+           FROM pedido_itens i JOIN pedidos p ON p.id = i.pedido_id
+          WHERE p.loja_id = ? AND p.status = 'pago' AND p.pago_em >= ? AND i.oferta = 1
+          GROUP BY COALESCE(i.produto_id, i.nome) ORDER BY soma DESC LIMIT 10`,
+      )
+        .bind(loja.id, desde12)
+        .all<{ id: string | null; nome: string; n: number; soma: number }>(),
     ])
+    const ofertaN = ofertas.results.reduce((s, o) => s + o.n, 0)
+    const ofertaSoma = ofertas.results.reduce((s, o) => s + o.soma, 0)
 
     const mapa = new Map(porMes.results.map((m) => [m.mes, m]))
     const serie = meses.map((m) => ({ mes: m, n: mapa.get(m)?.n ?? 0, soma: mapa.get(m)?.soma ?? 0 }))
@@ -168,6 +179,27 @@ export function rotasRelatorios(app: AppPainel) {
                 )}
               </Cartao>
             </div>
+
+            <Cartao
+              titulo="Oferta no carrinho"
+              descricao={ofertaN ? `Últimos 12 meses: ${plural(ofertaN, 'compradora levou', 'compradoras levaram')} a oferta junto, somando ${reais(ofertaSoma)} a mais.` : 'Últimos 12 meses.'}
+            >
+              {ofertas.results.length ? (
+                <table class="tabela">
+                  <tbody>
+                    {ofertas.results.map((o) => (
+                      <tr>
+                        <td>{o.id ? <a href={`/painel/produtos/${o.id}`}>{o.nome}</a> : o.nome}</td>
+                        <td class="num">{plural(o.n, 'venda', 'vendas')}</td>
+                        <td class="num">{reais(o.soma)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              ) : (
+                <p class="texto-suave">Nenhuma oferta levada ainda. Escolha uma na página de cada produto, em “Oferta no carrinho”.</p>
+              )}
+            </Cartao>
           </>
         )}
       </>,

@@ -58,6 +58,10 @@ Inspirados no que a Nuvemshop oferece, pensados para produto digital:
 - **Lembrete de pagamento** e **pedido de avaliação** (`src/lib/lembretes.ts`):
   e-mails automáticos do cron, um por pedido, desligáveis em Dados da loja.
 - **Kit**: um produto com vários arquivos (`produto_arquivos`).
+- **Oferta no carrinho** (order bump, `src/lib/oferta.ts`, painel → produto →
+  Oferta no carrinho): cada produto sugere outro, com preço especial opcional.
+  A compradora marca a caixinha no carrinho e o item entra no mesmo pedido, no
+  mesmo pagamento e na mesma entrega (`pedido_itens.oferta = 1`, nos Relatórios).
 - **Avaliações** só de quem comprou, pela página do pedido, com estrelas no Google.
 - **Clientes**, **Relatórios**, planilhas CSV de clientes e vendas, **venda
   manual** (pedido pago fora da loja) e **duplicar produto** no painel.
