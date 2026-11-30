@@ -17,8 +17,9 @@ import plataformaJs from '../public/_lp/plataforma.js.txt'
 import lojaCss from '../public/_lp/loja.css'
 import lojaJs from '../public/_lp/loja.js.txt'
 import favicon from '../public/_lp/favicon.svg'
-// Moldura do iPhone 17 Pro (a mesma do site da MovCode), por cima das telas da apresentação.
+// Moldura do iPhone 17 Pro prata, a mesma dos posts do Instagram (vem do site okaiquemota.com.br), por cima das telas da apresentação.
 import iphoneSvg from '../public/_lp/iphone.svg'
+import iphoneTelaSvg from '../public/_lp/iphone-tela.svg'
 import faviconLoja from '../public/_lp/favicon-loja.svg'
 import siteCss from '../public/_lp/site.css'
 import siteJs from '../public/_lp/site.js.txt'
@@ -57,6 +58,7 @@ const FONTES: Record<string, { corpo: string | ArrayBuffer; tipo: string }> = {
   'favicon.svg': { corpo: favicon, tipo: SVG },
   'favicon-loja.svg': { corpo: faviconLoja, tipo: SVG },
   'iphone.svg': { corpo: iphoneSvg, tipo: SVG },
+  'iphone-tela.svg': { corpo: iphoneTelaSvg, tipo: SVG },
   'og.png': { corpo: ogPng, tipo: PNG },
   'icone-180.png': { corpo: iconePng, tipo: PNG },
   'kiwi-celular.webp': { corpo: kiwiWebp, tipo: WEBP },
