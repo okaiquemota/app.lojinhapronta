@@ -14,6 +14,7 @@ import { agora, reais } from './formato'
 import { plano as buscarPlano } from './lojas'
 import { criarPreferencia, descritorFatura, metodoDoPagamento, pagamentosDaReferencia, buscarPagamento, type Pagamento } from './mercadopago'
 import { gerarId, gerarToken } from './seguranca'
+import { ofertaDoCarrinho } from './oferta'
 import { calcularDescontos, codigoDeCupom, type Calculo, type Cupom, type LinhaDesconto, type Promocao } from './descontos'
 
 export class ErroVenda extends Error {}
@@ -72,7 +73,7 @@ export async function criarPedido(
   produtoIds: string[],
   cliente: { nome: string; email: string },
   urlVitrine: string,
-  opcoes: { cupom?: string | null; comPix?: boolean } = {},
+  opcoes: { cupom?: string | null; comPix?: boolean; oferta?: string | null } = {},
 ): Promise<{ pedido: Pedido; destino: string }> {
   const ids = [...new Set(produtoIds)].slice(0, 50)
   if (!ids.length) throw new ErroVenda('Seu carrinho está vazio.')
@@ -83,11 +84,17 @@ export async function criarPedido(
   )
     .bind(loja.id, ...ids)
     .all<Produto>()
-  const produtos = r.results
-  if (!produtos.length) throw new ErroVenda('Os produtos do carrinho não estão mais à venda.')
+  if (!r.results.length) throw new ErroVenda('Os produtos do carrinho não estão mais à venda.')
+
+  // Oferta do carrinho que a compradora marcou: o preço sai do banco, nunca do navegador.
+  const itens = r.results.map((p) => ({ p, preco: p.preco_centavos, oferta: 0 }))
+  if (opcoes.oferta) {
+    const oferta = await ofertaDoCarrinho(env, loja.id, r.results, opcoes.oferta)
+    if (oferta && oferta.produto.id === opcoes.oferta) itens.push({ p: oferta.produto, preco: oferta.preco, oferta: 1 })
+  }
 
   const comPix = !!opcoes.comPix && loja.desconto_pix > 0
-  const calc = await contaDoCarrinho(env, loja, produtos.map((p) => p.preco_centavos), { cupom: opcoes.cupom, comPix })
+  const calc = await contaDoCarrinho(env, loja, itens.map((i) => i.preco), { cupom: opcoes.cupom, comPix })
   const total = calc.total
   const conta = total > 0 ? await contaDaLoja(env, loja.id) : null
   if (total > 0 && !conta) {
@@ -156,11 +163,11 @@ export async function criarPedido(
       pedido.cupom_codigo,
       pedido.so_pix,
     ),
-    ...produtos.map((p) =>
+    ...itens.map(({ p, preco, oferta }) =>
       env.DB.prepare(
-        `INSERT INTO pedido_itens (id, pedido_id, produto_id, nome, preco_centavos, arquivo_key, arquivo_nome, limite_downloads)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-      ).bind(gerarId(), pedido.id, p.id, p.nome, p.preco_centavos, p.arquivo_key, p.arquivo_nome, p.limite_downloads),
+        `INSERT INTO pedido_itens (id, pedido_id, produto_id, nome, preco_centavos, arquivo_key, arquivo_nome, limite_downloads, oferta)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      ).bind(gerarId(), pedido.id, p.id, p.nome, preco, p.arquivo_key, p.arquivo_nome, p.limite_downloads, oferta),
     ),
   ])
 
@@ -175,8 +182,8 @@ export async function criarPedido(
   const pref = await criarPreferencia(conta!.token, {
     // Com desconto, cada item vai com a sua parte do preço final (a soma bate
     // com o total). Item que ficou de graça não vai: o Mercado Pago recusa 0.
-    items: produtos
-      .map((p, i) => ({ id: p.id, title: p.nome.slice(0, 250), quantity: 1, unit_price: calc.precos[i]! / 100, currency_id: 'BRL' as const }))
+    items: itens
+      .map(({ p }, i) => ({ id: p.id, title: p.nome.slice(0, 250), quantity: 1, unit_price: calc.precos[i]! / 100, currency_id: 'BRL' as const }))
       .filter((i) => i.unit_price > 0),
     // Preço do Pix: o checkout abre só com Pix.
     payment_methods: pedido.so_pix ? { excluded_payment_types: SO_PIX } : undefined,

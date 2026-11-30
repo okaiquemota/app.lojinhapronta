@@ -20,6 +20,16 @@ async function produtoDa(c: Ctx, id: string): Promise<Produto | null> {
   return c.env.DB.prepare('SELECT * FROM produtos WHERE id = ? AND loja_id = ?').bind(id, c.get('loja').id).first<Produto>()
 }
 
+type Ofertavel = Pick<Produto, 'id' | 'nome' | 'preco_centavos'>
+
+/** Produtos que podem ser oferecidos no carrinho de outro: pagos e não arquivados. */
+async function ofertaveisDa(c: Ctx, menos: string | null): Promise<Ofertavel[]> {
+  const r = await c.env.DB.prepare('SELECT id, nome, preco_centavos FROM produtos WHERE loja_id = ? AND arquivado = 0 AND preco_centavos > 0 AND id != ? ORDER BY nome LIMIT 500')
+    .bind(c.get('loja').id, menos ?? '')
+    .all<Ofertavel>()
+  return r.results
+}
+
 async function slugLivre(c: Ctx, nome: string): Promise<string> {
   const base = slugificar(nome) || 'produto'
   let s = base
@@ -275,6 +285,8 @@ type Valores = {
   limite_downloads: string
   ativo: boolean
   destaque: boolean
+  oferta_produto_id: string
+  oferta_preco: string
 }
 
 function valoresDe(p?: Produto | null): Valores {
@@ -290,6 +302,8 @@ function valoresDe(p?: Produto | null): Valores {
     // anexar o arquivo e salvar já coloque o produto na loja.
     ativo: p ? !!p.ativo || (!p.arquivo_key && !p.arquivado) : true,
     destaque: !!p?.destaque,
+    oferta_produto_id: p?.oferta_produto_id ?? '',
+    oferta_preco: centavosParaCampo(p?.oferta_preco_centavos),
   }
 }
 
@@ -299,12 +313,14 @@ function Formulario({
   categorias,
   erros,
   limite,
+  ofertaveis,
 }: {
   produto?: Produto | null
   v: Valores
   categorias: Categoria[]
   erros: Record<string, string>
   limite: Limite
+  ofertaveis: Ofertavel[]
 }) {
   const imagens = lista(produto?.imagens)
   return (
@@ -408,6 +424,31 @@ function Formulario({
             <Marcador nome="destaque" marcado={v.destaque} rotulo="Destaque" ajuda="Aparece primeiro na página inicial." />
             {erros.ativo && <p class="campo__erro">{erros.ativo}</p>}
           </Cartao>
+
+          <Cartao titulo="Oferta no carrinho" descricao="Quem leva este produto vê, antes de pagar, uma caixinha “Leve também” com outro produto seu. Um clique e ele entra no mesmo pagamento.">
+            {ofertaveis.length ? (
+              <>
+                <Selecao
+                  rotulo="Produto oferecido"
+                  nome="oferta_produto_id"
+                  valor={v.oferta_produto_id}
+                  opcoes={[{ valor: '', texto: 'Sem oferta' }, ...ofertaveis.map((o) => ({ valor: o.id, texto: `${o.nome} · ${reais(o.preco_centavos)}` }))]}
+                />
+                <Campo
+                  rotulo="Preço na oferta (opcional)"
+                  nome="oferta_preco"
+                  valor={v.oferta_preco}
+                  prefixo="R$"
+                  moeda
+                  placeholder="0,00"
+                  erro={erros.oferta_preco}
+                  ajuda="Um preço menor só para quem marca a caixinha. Vazio = preço normal."
+                />
+              </>
+            ) : (
+              <Nota>Cadastre outro produto pago para oferecer junto com este.</Nota>
+            )}
+          </Cartao>
         </div>
       </div>
       <BarraAcoes nota={produto ? 'As mudanças valem na loja assim que você salvar.' : 'O produto entra na loja quando tiver arquivo e estiver à venda.'}>
@@ -435,6 +476,8 @@ async function salvar(c: Ctx, existente: Produto | null): Promise<{ ok: true; id
     limite_downloads: campo(um('limite_downloads'), 6),
     ativo: !!um('ativo'),
     destaque: !!um('destaque'),
+    oferta_produto_id: campo(um('oferta_produto_id'), 60),
+    oferta_preco: campo(um('oferta_preco'), 20),
   }
   const erros: Record<string, string> = {}
   if (v.nome.length < 2) erros.nome = 'Dê um nome ao produto.'
@@ -443,6 +486,22 @@ async function salvar(c: Ctx, existente: Produto | null): Promise<{ ok: true; id
   else if (preco > 0 && preco < 100) erros.preco = 'O Mercado Pago não aceita cobrança abaixo de R$ 1,00. Use 0 para grátis.'
   const precoDe = v.preco_de ? centavosDeTexto(v.preco_de) || null : null
   const limite = v.limite_downloads ? Math.max(1, Math.min(999, Number(v.limite_downloads) || 0)) : null
+
+  // Oferta no carrinho: outro produto pago da loja, com preço especial opcional.
+  let ofertaId: string | null = null
+  let ofertaPreco: number | null = null
+  if (v.oferta_produto_id && v.oferta_produto_id !== existente?.id) {
+    const o = await c.env.DB.prepare('SELECT id, preco_centavos FROM produtos WHERE id = ? AND loja_id = ? AND arquivado = 0')
+      .bind(v.oferta_produto_id, loja.id)
+      .first<{ id: string; preco_centavos: number }>()
+    ofertaId = o?.id ?? null
+    const pOferta = v.oferta_preco ? centavosDeTexto(v.oferta_preco) : null
+    if (o && pOferta) {
+      if (pOferta < 100) erros.oferta_preco = 'O Mercado Pago não aceita cobrança abaixo de R$ 1,00.'
+      else if (pOferta >= o.preco_centavos) erros.oferta_preco = `Use um preço menor que o normal (${reais(o.preco_centavos)}), ou deixe vazio.`
+      else ofertaPreco = pOferta
+    }
+  }
 
   let categoriaId: string | null = null
   if (v.categoria_id) {
@@ -493,7 +552,8 @@ async function salvar(c: Ctx, existente: Produto | null): Promise<{ ok: true; id
   if (existente) {
     await c.env.DB.prepare(
       `UPDATE produtos SET nome = ?, categoria_id = ?, resumo = ?, descricao = ?, preco_centavos = ?, preco_de_centavos = ?, imagens = ?,
-         arquivo_key = ?, arquivo_nome = ?, arquivo_tamanho = ?, limite_downloads = ?, ativo = ?, destaque = ?, arquivado = 0, atualizado_em = ?
+         arquivo_key = ?, arquivo_nome = ?, arquivo_tamanho = ?, limite_downloads = ?, ativo = ?, destaque = ?, arquivado = 0, atualizado_em = ?,
+         oferta_produto_id = ?, oferta_preco_centavos = ?
        WHERE id = ? AND loja_id = ?`,
     )
       .bind(
@@ -511,6 +571,8 @@ async function salvar(c: Ctx, existente: Produto | null): Promise<{ ok: true; id
         ativo ? 1 : 0,
         v.destaque ? 1 : 0,
         t,
+        ofertaId,
+        ofertaPreco,
         id,
         loja.id,
       )
@@ -521,8 +583,8 @@ async function salvar(c: Ctx, existente: Produto | null): Promise<{ ok: true; id
   } else {
     await c.env.DB.prepare(
       `INSERT INTO produtos (id, loja_id, categoria_id, nome, slug, resumo, descricao, preco_centavos, preco_de_centavos, imagens,
-         arquivo_key, arquivo_nome, arquivo_tamanho, limite_downloads, ativo, destaque, criado_em, atualizado_em)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+         arquivo_key, arquivo_nome, arquivo_tamanho, limite_downloads, ativo, destaque, criado_em, atualizado_em, oferta_produto_id, oferta_preco_centavos)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     )
       .bind(
         id,
@@ -543,6 +605,8 @@ async function salvar(c: Ctx, existente: Produto | null): Promise<{ ok: true; id
         v.destaque ? 1 : 0,
         t,
         t,
+        ofertaId,
+        ofertaPreco,
       )
       .run()
   }
@@ -590,7 +654,7 @@ export function rotasProdutos(app: AppPainel) {
     return tela(
       c,
       { ativo: 'produtos', titulo: 'Novo produto', voltar: { href: '/painel/produtos', texto: 'Produtos' } },
-      <Formulario v={valoresDe(null)} categorias={await categoriasDa(c)} erros={{}} limite={await limiteDeArquivo(c.env, c.get('loja'))} />,
+      <Formulario v={valoresDe(null)} categorias={await categoriasDa(c)} ofertaveis={await ofertaveisDa(c, null)} erros={{}} limite={await limiteDeArquivo(c.env, c.get('loja'))} />,
     )
   })
 
@@ -600,7 +664,7 @@ export function rotasProdutos(app: AppPainel) {
       return tela(
         c,
         { ativo: 'produtos', titulo: 'Novo produto', voltar: { href: '/painel/produtos', texto: 'Produtos' }, aviso: erroGeral, status: 422 },
-        <Formulario v={r.v} categorias={await categoriasDa(c)} erros={r.erros} limite={await limiteDeArquivo(c.env, c.get('loja'))} />,
+        <Formulario v={r.v} categorias={await categoriasDa(c)} ofertaveis={await ofertaveisDa(c, null)} erros={r.erros} limite={await limiteDeArquivo(c.env, c.get('loja'))} />,
       )
     }
     avisar(c, r.aviso, r.aviso.includes('escondido') ? 'erro' : 'ok')
@@ -620,7 +684,7 @@ export function rotasProdutos(app: AppPainel) {
       },
       <>
         <SituacaoDoProduto produto={p} />
-        <Formulario produto={p} v={valoresDe(p)} categorias={await categoriasDa(c)} erros={{}} limite={await limiteDeArquivo(c.env, c.get('loja'))} />
+        <Formulario produto={p} v={valoresDe(p)} categorias={await categoriasDa(c)} ofertaveis={await ofertaveisDa(c, p.id)} erros={{}} limite={await limiteDeArquivo(c.env, c.get('loja'))} />
         <ArquivosDoKit produto={p} extras={await extrasDo(c, p.id)} limite={await limiteDeArquivo(c.env, c.get('loja'))} />
         <ZonaDePerigo produto={p} />
       </>,
@@ -637,7 +701,7 @@ export function rotasProdutos(app: AppPainel) {
         { ativo: 'produtos', titulo: p.nome, voltar: { href: '/painel/produtos', texto: 'Produtos' }, acoes: verNaLoja(c, p), aviso: erroGeral, status: 422 },
         <>
           <SituacaoDoProduto produto={p} />
-          <Formulario produto={p} v={r.v} categorias={await categoriasDa(c)} erros={r.erros} limite={await limiteDeArquivo(c.env, c.get('loja'))} />
+          <Formulario produto={p} v={r.v} categorias={await categoriasDa(c)} ofertaveis={await ofertaveisDa(c, p.id)} erros={r.erros} limite={await limiteDeArquivo(c.env, c.get('loja'))} />
           <ArquivosDoKit produto={p} extras={await extrasDo(c, p.id)} limite={await limiteDeArquivo(c.env, c.get('loja'))} />
           <ZonaDePerigo produto={p} />
         </>,

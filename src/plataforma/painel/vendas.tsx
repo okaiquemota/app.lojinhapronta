@@ -1,6 +1,6 @@
 import type { AppPainel, Ctx } from './comum'
 import { tela } from './comum'
-import { Abas, Botao, Busca, Campo, Cartao, Icone, Marcador, Nota, Vazio, avisar } from '../ui'
+import { Abas, Botao, Busca, Campo, Cartao, Icone, Marcador, Nota, Vazio, avisar, Etiqueta } from '../ui'
 import { EtiquetaStatus, TabelaPedidos } from './inicio'
 import type { Pedido, Produto } from '../../tipos'
 import { campo, centavosDeTexto, dataHoraBR, emailValido, reais } from '../../lib/formato'
@@ -187,7 +187,9 @@ export function rotasVendas(app: AppPainel) {
             {itens.map((i) => (
               <li>
                 <span>
-                  <strong>{i.nome}</strong>
+                  <strong>
+                    {i.nome} {i.oferta ? <Etiqueta cor="azul">Oferta do carrinho</Etiqueta> : null}
+                  </strong>
                   <small>
                     {i.arquivo_nome ?? 'sem arquivo'} · baixado {i.downloads}
                     {i.limite_downloads ? ` de ${i.limite_downloads}` : ''} {i.downloads === 1 ? 'vez' : 'vezes'}
