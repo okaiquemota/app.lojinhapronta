@@ -518,3 +518,83 @@ p { margin: 0; }
 .avaliar__notas input:checked + span { border-color: var(--marca); background: color-mix(in srgb, var(--marca) 8%, transparent); box-shadow: 0 0 0 1px var(--marca); }
 .avaliar__notas input:focus-visible + span { box-shadow: var(--anel-loja); }
 .avaliar__form textarea { width: 100%; padding: var(--e-3); border: 1px solid var(--borda-forte); border-radius: var(--r-2); background: var(--superficie); font: inherit; resize: vertical; }
+
+/* ── tema escolhido no painel (src/lib/tema.ts) ────────────────────────── */
+/* Fonte dos títulos: a do texto, a menos que a lojista escolha outra. */
+h1, h2, h3, .cabecalho__marca span, .rodape .rodape__nome { font-family: var(--fonte-loja-titulo, inherit); }
+.cabecalho__menu > ul { flex-wrap: wrap; row-gap: 0; }
+@media (max-width: 639px) { .cabecalho__menu > ul { flex-wrap: nowrap; } }
+
+/* Cabeçalho na cor da loja. */
+body[data-cabecalho="cor"] .cabecalho { background: var(--marca); color: var(--cabecalho-texto); }
+body[data-cabecalho="cor"] .cabecalho__marca,
+body[data-cabecalho="cor"] .cabecalho__sacola,
+body[data-cabecalho="cor"] .cabecalho__compras,
+body[data-cabecalho="cor"] .cabecalho__menu > ul > li > a,
+body[data-cabecalho="cor"] .cabecalho__menu > ul > li > a.cabecalho__zap,
+body[data-cabecalho="cor"] .cabecalho__menu summary { color: var(--cabecalho-texto); }
+body[data-cabecalho="cor"] .cabecalho__menu > ul > li > a:hover,
+body[data-cabecalho="cor"] .cabecalho__menu > ul > li > a[aria-current],
+body[data-cabecalho="cor"] .cabecalho__menu summary:hover { color: var(--cabecalho-texto); opacity: .85; }
+body[data-cabecalho="cor"] .cabecalho__menu > ul > li > a::after,
+body[data-cabecalho="cor"] .cabecalho__menu summary::after { background: currentColor; }
+body[data-cabecalho="cor"] .cabecalho__menu { border-top-color: color-mix(in srgb, var(--cabecalho-texto) 18%, transparent); }
+body[data-cabecalho="cor"] .cabecalho__compras { border-color: color-mix(in srgb, var(--cabecalho-texto) 35%, transparent); }
+body[data-cabecalho="cor"] .cabecalho__compras:hover,
+body[data-cabecalho="cor"] .cabecalho__compras[aria-current],
+body[data-cabecalho="cor"] .cabecalho__sacola:hover { background: color-mix(in srgb, var(--cabecalho-texto) 14%, transparent); border-color: transparent; color: var(--cabecalho-texto); }
+body[data-cabecalho="cor"] .busca input { border-color: transparent; }
+body[data-cabecalho="cor"] .busca__botao { background: color-mix(in srgb, var(--marca) 70%, #000); }
+@media (max-width: 639px) {
+  body[data-cabecalho="cor"] .cabecalho__menu::after { background: linear-gradient(90deg, transparent, var(--marca)); }
+}
+
+/* Rodapé escuro ou na cor da loja. */
+body[data-rodape="escuro"] .rodape { --rodape-texto: #d5d9dd; --rodape-forte: #ffffff; background: #1d2125; }
+body[data-rodape="cor"] .rodape { --rodape-texto: var(--rodape-texto-cor); --rodape-forte: var(--rodape-texto-cor); background: var(--marca); }
+body:is([data-rodape="escuro"], [data-rodape="cor"]) .rodape { border-top: 0; color: var(--rodape-texto); }
+body:is([data-rodape="escuro"], [data-rodape="cor"]) .rodape h2,
+body:is([data-rodape="escuro"], [data-rodape="cor"]) .rodape .rodape__nome,
+body:is([data-rodape="escuro"], [data-rodape="cor"]) .rodape__base strong { color: var(--rodape-forte); }
+body:is([data-rodape="escuro"], [data-rodape="cor"]) .rodape a:hover { color: var(--rodape-forte); text-decoration: underline; }
+body:is([data-rodape="escuro"], [data-rodape="cor"]) .rodape__base { border-top-color: color-mix(in srgb, var(--rodape-texto) 22%, transparent); color: var(--rodape-texto); }
+
+/* ── banners ──────────────────────────────────────────────────────────── */
+.banner-img { display: block; overflow: hidden; border-radius: var(--r-3); background: var(--marca-tinta); box-shadow: var(--sombra-bloco); }
+.banner-img img { display: block; width: 100%; height: auto; }
+a.banner-img { transition: transform var(--duracao) var(--curva), box-shadow var(--duracao) var(--curva); }
+a.banner-img:hover { box-shadow: var(--sombra-cartao-hover); }
+
+/* Carrossel do topo: fileira que rola com o dedo; o loja.js passa sozinho e liga as setas. */
+.carrossel { position: relative; }
+.carrossel__trilho { list-style: none; margin: 0; padding: 0; display: flex; overflow-x: auto; scroll-snap-type: x mandatory; scroll-behavior: smooth; scrollbar-width: none; border-radius: var(--r-3); }
+.carrossel__trilho::-webkit-scrollbar { display: none; }
+.carrossel__trilho > li { flex: 0 0 100%; scroll-snap-align: start; }
+.carrossel__trilho .banner-img { border-radius: 0; box-shadow: none; }
+.carrossel { border-radius: var(--r-3); box-shadow: var(--sombra-bloco); }
+.carrossel__seta {
+  position: absolute; top: 50%; z-index: 2; display: grid; place-items: center; width: 2.5rem; height: 2.5rem; padding: 0;
+  border: 0; border-radius: 50%; background: rgb(255 255 255 / .88); color: var(--texto); box-shadow: var(--sombra-cartao); cursor: pointer;
+  transform: translateY(-50%); transition: background-color var(--duracao) var(--curva);
+}
+.carrossel__seta:hover { background: #fff; }
+.carrossel__seta--voltar { left: var(--e-3); }
+.carrossel__seta--avancar { right: var(--e-3); }
+.carrossel__pontos { position: absolute; left: 0; right: 0; bottom: var(--e-3); z-index: 2; display: flex; justify-content: center; gap: var(--e-2); }
+.carrossel__pontos button { width: .625rem; height: .625rem; padding: 0; border: 0; border-radius: 50%; background: rgb(255 255 255 / .6); box-shadow: 0 0 0 1px rgb(0 0 0 / .15); cursor: pointer; transition: width var(--duracao) var(--curva), background-color var(--duracao) var(--curva); }
+.carrossel__pontos button[aria-current="true"] { width: 1.5rem; border-radius: 999px; background: #fff; }
+.carrossel [hidden] { display: none; }
+@media (max-width: 639px) { .carrossel__seta { display: none; } }
+
+/* Banners lado a lado (meio e fim da home, páginas). */
+.banners-grade { list-style: none; margin: 0; padding: 0; display: grid; gap: clamp(var(--e-3), 2vw, var(--e-5)); grid-template-columns: repeat(var(--colunas, 1), minmax(0, 1fr)); }
+.banners-grade[data-n="2"] { --colunas: 2; }
+.banners-grade[data-n="3"], .banners-grade[data-n="5"], .banners-grade[data-n="6"] { --colunas: 3; }
+.banners-grade[data-n="4"] { --colunas: 2; }
+@media (min-width: 1000px) { .banners-grade[data-n="4"] { --colunas: 4; } }
+@media (max-width: 639px) { .banners-grade { --colunas: 1 !important; } }
+
+/* ── páginas da lojista ───────────────────────────────────────────────── */
+.texto .banners-grade { margin-block: var(--e-6); padding: 0; list-style: none; }
+.texto .banners-grade > li { margin: 0; padding: 0; }
+.texto .banners-grade > li::before { content: none; }

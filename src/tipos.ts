@@ -70,6 +70,11 @@ export type Loja = {
   cor_marca: string
   cor_destaque: string
   logo_key: string | null
+  /** Ícone da aba do navegador (favicon), quadrado. Sem ele, usa a logo. */
+  icone_key: string | null
+  /** JSON do tema (fontes, fundo, cabeçalho...). Ler sempre por src/lib/tema.ts. */
+  tema: string
+  /** Antigo banner único: desde a migração 0012 os banners moram na tabela banners. */
   banner_key: string | null
   banner_celular_key: string | null
   banner_link: string
@@ -104,6 +109,36 @@ export type Loja = {
   /** 1 = três dias depois da compra, pede a avaliação por e-mail. */
   pedir_avaliacao: number
   ultimo_pedido: number
+  criada_em: string
+  atualizada_em: string
+}
+
+export type PosicaoBanner = 'carrossel' | 'meio' | 'fim' | 'produtos' | 'pagina'
+
+export type Banner = {
+  id: string
+  loja_id: string
+  posicao: PosicaoBanner
+  pagina_id: string | null
+  imagem_key: string
+  imagem_celular_key: string | null
+  link: string
+  texto: string
+  ordem: number
+  ativo: number
+  criado_em: string
+}
+
+export type Pagina = {
+  id: string
+  loja_id: string
+  titulo: string
+  slug: string
+  conteudo: string
+  no_menu: number
+  no_rodape: number
+  publicada: number
+  ordem: number
   criada_em: string
   atualizada_em: string
 }

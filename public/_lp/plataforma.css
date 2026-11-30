@@ -660,3 +660,18 @@ hr { border: 0; border-top: 1px solid var(--borda); margin: 0; }
 @media (max-width: 639px) { .barras li { grid-template-columns: 3rem 1fr; } .barras__valor { grid-column: 2; text-align: left; } }
 .grade-relatorio { display: grid; gap: var(--e-6); grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr)); }
 .lista-marcadores { display: grid; gap: var(--e-3); }
+
+/* Aparência: prévia das fontes */
+.previa-fontes { display: grid; gap: var(--e-2); padding: var(--e-5); border: 1px solid var(--borda); border-radius: var(--r-2); background: var(--fundo); }
+.previa-fontes strong { font-size: var(--t-6); line-height: 1.2; font-weight: 700; }
+.previa-fontes p { color: var(--texto-2); }
+.campo[hidden] { display: none; }
+
+/* Banners */
+.lista-banners { list-style: none; margin: 0; padding: 0; }
+.lista-banners > li { display: flex; flex-wrap: wrap; align-items: center; gap: var(--e-4); padding: var(--e-4) 0; border-bottom: 1px solid var(--borda); }
+.lista-banners > li:first-child { padding-top: 0; }
+.lista-banners > li:last-child { border-bottom: 0; }
+.lista-banners img { width: 9rem; aspect-ratio: 16 / 6; object-fit: cover; border-radius: var(--r-1); background: var(--fundo); flex: none; }
+.lista-banners .campo-ordem { width: 4.5rem; height: var(--controle-pequeno, 2rem); padding: 0 var(--e-2); border: 1px solid var(--borda-forte); border-radius: var(--r-2); font: inherit; font-size: var(--t-3); }
+.ajuda-lugar strong { color: var(--texto-2); font-weight: var(--peso-forte); }
