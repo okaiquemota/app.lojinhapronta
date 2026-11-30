@@ -22,14 +22,23 @@ import siteCss from '../public/_lp/site.css'
 import siteJs from '../public/_lp/site.js.txt'
 import ogPng from '../public/_lp/og.png'
 import iconePng from '../public/_lp/icone-180.png'
+// Inter (latim, 400/500/600) servida daqui, não do Google: o painel deixa de
+// esperar dois domínios de fora antes de aparecer. Licença OFL em fontes/.
+import inter400 from '../public/_lp/fontes/inter-400.woff2'
+import inter500 from '../public/_lp/fontes/inter-500.woff2'
+import inter600 from '../public/_lp/fontes/inter-600.woff2'
 
 const CSS = 'text/css; charset=utf-8'
 const JS = 'text/javascript; charset=utf-8'
 const SVG = 'image/svg+xml'
 const PNG = 'image/png'
+const WOFF2 = 'font/woff2'
+
+const ARQ_INTER: Record<string, ArrayBuffer> = { 'inter-400.woff2': inter400, 'inter-500.woff2': inter500, 'inter-600.woff2': inter600 }
 
 const FONTES: Record<string, { corpo: string | ArrayBuffer; tipo: string }> = {
-  'plataforma.css': { corpo: `${tokensCss}\n${plataformaCss}`, tipo: CSS },
+  ...Object.fromEntries(Object.entries(ARQ_INTER).map(([nome, corpo]) => [nome, { corpo, tipo: WOFF2 }])),
+  'plataforma.css': { corpo: `${interCss()}\n${tokensCss}\n${plataformaCss}`, tipo: CSS },
   'plataforma.js': { corpo: plataformaJs, tipo: JS },
   'loja.css': { corpo: `${tokensCss}\n${lojaCss}`, tipo: CSS },
   'loja.js': { corpo: lojaJs, tipo: JS },
@@ -56,6 +65,16 @@ function resumo(conteudo: string | ArrayBuffer): string {
     }
   }
   return (h >>> 0).toString(36)
+}
+
+/** @font-face da Inter apontando para os arquivos daqui, já com a versão no endereço. */
+function interCss(): string {
+  return Object.entries(ARQ_INTER)
+    .map(([nome, corpo]) => {
+      const peso = nome.match(/\d+/)![0]
+      return `@font-face{font-family:'Inter';font-style:normal;font-weight:${peso};font-display:swap;src:url(/_lp/${nome}?v=${resumo(corpo)}) format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}`
+    })
+    .join('\n')
 }
 
 const ARQUIVOS = Object.fromEntries(Object.entries(FONTES).map(([nome, a]) => [nome, { ...a, versao: resumo(a.corpo) }]))
