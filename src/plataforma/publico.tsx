@@ -92,6 +92,7 @@ function FormCadastro({ env, d, erros, aviso }: { env: Env; d: DadosCadastro; er
   const inicial = comErro.length ? Math.min(...comErro) : 1
   return (
     <TelaCentral
+      lado
       titulo="Crie sua loja"
       subtitulo={`${env.DIAS_TESTE} dias grátis, sem cartão. Você pode mudar tudo depois.`}
       aviso={aviso}
@@ -310,6 +311,7 @@ function voltaSegura(v: string | undefined): string {
 function FormEntrar({ env, email, volta, aviso }: { env: Env; email?: string; volta?: string; aviso?: Aviso | null }) {
   return (
     <TelaCentral
+      lado
       titulo="Entrar"
       subtitulo="Acesse o painel da sua loja."
       aviso={aviso}

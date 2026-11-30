@@ -1,0 +1,10 @@
+Bricolage Grotesque — Copyright 2022 The Bricolage Grotesque Project Authors
+(https://github.com/ateliertriay/bricolage)
+Instrument Sans — Copyright 2022 The Instrument Sans Project Authors
+(https://github.com/Instrument/instrument-sans)
+
+As duas fontes são distribuídas sob a SIL Open Font License, versão 1.1:
+https://openfontlicense.org/open-font-license-official-text/
+
+Os arquivos daqui são recortes (só o alfabeto latino e a faixa de pesos que o
+site usa) das versões variáveis publicadas no Google Fonts.

@@ -12,12 +12,11 @@ import type { Env, Plano } from '../tipos'
 import { lista, reais } from '../lib/formato'
 import { urlEstatico } from '../estaticos'
 import * as I from './icones-site'
-import { MAQUETE } from './maquete-site'
+import { CELULAR } from './maquete-site'
 
 const WHATS = '5516982157266'
 const zap = (texto: string) => `https://wa.me/${WHATS}?text=${encodeURIComponent(texto)}`
 const ZAP_DUVIDA = zap('Oi! Vi a Lojinha Pronta e queria tirar uma dúvida antes de criar a minha loja.')
-const FONTES = 'https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600&family=Inter:wght@400;500;600&display=swap'
 
 const ico = (svg: string) => raw(svg)
 
@@ -39,11 +38,10 @@ function Marca() {
   )
 }
 
-/** Cabeçalho de seção: rótulo, título e texto de abertura. */
-function Cabecalho({ rotulo, titulo, texto, centro, id }: { rotulo: string; titulo: string; texto?: any; centro?: boolean; id?: string }) {
+/** Cabeçalho de seção: título e texto de abertura. */
+function Cabecalho({ titulo, texto, centro, id }: { titulo: string; texto?: any; centro?: boolean; id?: string }) {
   return (
-    <header class={`secao__cabecalho${centro ? ' secao__cabecalho--centro' : ''} reveal`}>
-      <p class="rotulo">{rotulo}</p>
+    <header class={`secao__cabecalho${centro ? ' secao__cabecalho--centro' : ''}`}>
       <h2 class="secao__titulo" id={id}>
         {titulo}
       </h2>
@@ -283,7 +281,7 @@ export function PaginaInicial({ env, planos }: { env: Env; planos: Plano[] }) {
         <head>
           <meta charset="utf-8" />
           <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-          <meta name="theme-color" content="#ffffff" />
+          <meta name="theme-color" content="#fde7d9" />
           <title>Lojinha Pronta — Crie sua loja de material digital</title>
           <meta name="description" content={descricao} />
           <link rel="canonical" href={`${env.SITE_URL}/`} />
@@ -300,9 +298,8 @@ export function PaginaInicial({ env, planos }: { env: Env; planos: Plano[] }) {
           <meta name="twitter:card" content="summary_large_image" />
           <link rel="icon" type="image/svg+xml" href={urlEstatico('favicon.svg')} />
           <link rel="apple-touch-icon" href={urlEstatico('icone-180.png')} />
-          <link rel="preconnect" href="https://fonts.googleapis.com" />
-          <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="" />
-          <link rel="stylesheet" href={FONTES} />
+          <link rel="preload" href={urlEstatico('bricolage-grotesque.woff2')} as="font" type="font/woff2" crossorigin="" />
+          <link rel="preload" href={urlEstatico('instrument-sans.woff2')} as="font" type="font/woff2" crossorigin="" />
           <link rel="stylesheet" href={urlEstatico('site.css')} />
           <script type="application/ld+json">
             {raw(
@@ -356,10 +353,7 @@ export function PaginaInicial({ env, planos }: { env: Env; planos: Plano[] }) {
             <section class="capa" id="topo" aria-labelledby="titulo-capa">
               <div class="container capa__interno">
                 <div class="capa__texto">
-                  <p class="rotulo">Loja virtual para material digital</p>
-                  <h1 id="titulo-capa">
-                    Sua loja pronta <span>pra vender</span>
-                  </h1>
+                  <h1 id="titulo-capa">Sua loja pronta pra vender</h1>
                   <p class="capa__sub">
                     Pra quem vende apostila, molde ou material de escola bíblica. Você cria a loja em minutos, o cliente paga por Pix ou cartão e recebe o arquivo na
                     hora, sozinho.
@@ -372,63 +366,50 @@ export function PaginaInicial({ env, planos }: { env: Env; planos: Plano[] }) {
                       Ver os planos
                     </a>
                   </div>
-                  <dl class="capa__numeros">
-                    <div>
-                      <dt>grátis pra testar, sem cartão</dt>
-                      <dd>{dias} dias</dd>
-                    </div>
-                    <div>
-                      <dt>por mês, cancele quando quiser</dt>
-                      <dd>{Number.isFinite(menor) ? reais(menor) : '—'}</dd>
-                    </div>
-                    <div>
-                      <dt>de taxa sobre as suas vendas</dt>
-                      <dd>0%</dd>
-                    </div>
-                  </dl>
+                  <p class="capa__letra">
+                    Teste {dias} dias sem cartão. Depois, {Number.isFinite(menor) ? reais(menor) : 'um valor fixo'} por mês e nenhuma taxa sobre as suas vendas.
+                  </p>
                 </div>
-                <div class="capa__visual">{raw(MAQUETE)}</div>
+                <div class="capa__visual">{raw(CELULAR)}</div>
               </div>
             </section>
 
-            <section class="secao" id="beneficios" aria-labelledby="titulo-beneficios">
-              <div class="container">
+            <section class="secao secao--branca" id="beneficios" aria-labelledby="titulo-beneficios">
+              <div class="container dupla">
                 <Cabecalho
                   id="titulo-beneficios"
-                  rotulo="O que você leva"
                   titulo="Uma loja que vende sem você estar do outro lado"
                   texto="Não é site de apresentação com botão de WhatsApp. É loja de verdade: o cliente entra, escolhe, paga e recebe, do começo ao fim, sozinho."
                 />
                 <ul class="beneficios">
                   {BENEFICIOS.map((b) => (
-                    <li class="reveal">
+                    <li>
                       <span class="icone-quadro">{ico(b.icone)}</span>
-                      <h3>{b.titulo}</h3>
-                      <p>{b.texto}</p>
+                      <div>
+                        <h3>{b.titulo}</h3>
+                        <p>{b.texto}</p>
+                      </div>
                     </li>
                   ))}
                 </ul>
               </div>
             </section>
 
-            <section class="secao secao--fundo" id="como-funciona" aria-labelledby="titulo-passos">
+            <section class="secao secao--agua" id="como-funciona" aria-labelledby="titulo-passos">
               <div class="container">
                 <Cabecalho
                   id="titulo-passos"
-                  rotulo="Como funciona"
                   titulo="Sua loja no ar em quatro passos"
                   texto="Sem formulário, sem esperar ninguém. Você faz no seu tempo, pelo celular ou pelo computador, e a conta do Mercado Pago é sua desde o primeiro dia."
                 />
                 <ol class="passos">
                   {PASSOS.map((p, i) => (
-                    <li class="passo reveal">
-                      <div class="passo__topo">
-                        <span class="passo__num" aria-hidden="true">
-                          {i + 1}
-                        </span>
-                        <span class="etiqueta">{p.custo}</span>
-                      </div>
+                    <li class="passo">
+                      <span class="passo__num" aria-hidden="true">
+                        {i + 1}
+                      </span>
                       <h3>{p.titulo}</h3>
+                      <p class="passo__custo">{p.custo}</p>
                       <p>{p.texto}</p>
                       {p.link && (
                         <a class="link-seta" href={p.link.externo ? p.link.href : `${app}${p.link.href}`} target={p.link.externo ? '_blank' : undefined} rel={p.link.externo ? 'noopener noreferrer' : undefined}>
@@ -440,7 +421,7 @@ export function PaginaInicial({ env, planos }: { env: Env; planos: Plano[] }) {
                     </li>
                   ))}
                 </ol>
-                <p class="secao__nota reveal">
+                <p class="secao__nota">
                   Travou em alguma etapa?{' '}
                   <a href={ZAP_DUVIDA} target="_blank" rel="noopener noreferrer">
                     Me chama no WhatsApp
@@ -450,17 +431,16 @@ export function PaginaInicial({ env, planos }: { env: Env; planos: Plano[] }) {
               </div>
             </section>
 
-            <section class="secao" id="incluso" aria-labelledby="titulo-incluso">
+            <section class="secao secao--branca" id="incluso" aria-labelledby="titulo-incluso">
               <div class="container">
                 <Cabecalho
                   id="titulo-incluso"
-                  rotulo="Tudo incluso"
                   titulo="Tudo que a sua loja precisa, já pronto"
                   texto="Não tem instalação, plugin nem hospedagem pra contratar. Você cria a conta e a loja já nasce com tudo isso funcionando, em qualquer plano."
                 />
                 <div class="incluso">
                   {INCLUSO.map((g) => (
-                    <div class="incluso__grupo reveal">
+                    <div class="incluso__grupo">
                       <h3>{g.titulo}</h3>
                       <ul class="lista-check">
                         {g.itens.map((t) => (
@@ -473,7 +453,7 @@ export function PaginaInicial({ env, planos }: { env: Env; planos: Plano[] }) {
                     </div>
                   ))}
                 </div>
-                <div class="faixa-cta reveal">
+                <div class="faixa-cta">
                   <p>
                     Teste tudo por <strong>{dias} dias grátis</strong>, sem cartão.
                   </p>
@@ -484,58 +464,52 @@ export function PaginaInicial({ env, planos }: { env: Env; planos: Plano[] }) {
               </div>
             </section>
 
-            <section class="secao secao--fundo" id="portfolio" aria-labelledby="titulo-portfolio">
-              <div class="container">
-                <Cabecalho id="titulo-portfolio" rotulo="Feito e no ar" titulo="Loja de verdade, vendendo de verdade" texto="Antes de oferecer pra você, eu montei pra mim." />
-                <article class="caso reveal">
-                  <div class="caso__previa" aria-hidden="true">
-                    <span class="caso__nome">Loja do Kiwi</span>
-                    <span class="caso__linha"></span>
-                    <span class="caso__linha caso__linha--curta"></span>
-                    <span class="caso__grade">
-                      <i></i>
-                      <i></i>
-                      <i></i>
-                    </span>
+            <section class="secao" id="portfolio" aria-labelledby="titulo-portfolio">
+              <div class="container caso">
+                <figure class="iphone caso__celular">
+                  <div class="iphone__tela">
+                    <img src={urlEstatico('kiwi-celular.webp')} width="390" height="800" loading="lazy" decoding="async" alt="Página inicial da Loja do Kiwi no celular: banner do kit de atividades bíblicas e a fileira dos mais vendidos, com preço e Download na hora." />
                   </div>
-                  <div class="caso__texto">
-                    <h3>Loja do Kiwi</h3>
-                    <p>
-                      Loja de material pedagógico digital: planejamento alinhado à BNCC, educação especial, inclusão e autismo. O arquivo é entregue em PDF na hora do
-                      pagamento.
-                    </p>
-                    <ul class="caso__tags">
-                      <li class="etiqueta">Material pedagógico</li>
-                      <li class="etiqueta">Educação especial e inclusão</li>
-                      <li class="etiqueta">Entrega automática</li>
-                    </ul>
-                  </div>
-                </article>
-                <p class="secao__nota reveal">
-                  Quer ver a sua no lugar dessa? <a href={`${app}/cadastro`}>Crie a sua agora</a>.
-                </p>
+                </figure>
+                <div class="caso__texto">
+                  <h2 class="secao__titulo" id="titulo-portfolio">
+                    Loja de verdade, vendendo de verdade
+                  </h2>
+                  <p class="secao__lead">Antes de oferecer pra você, eu montei pra mim.</p>
+                  <p>
+                    A Loja do Kiwi vende material pedagógico digital: planejamento alinhado à BNCC, educação especial, inclusão e autismo. O arquivo é entregue em PDF na hora
+                    do pagamento.
+                  </p>
+                  <p>
+                    É o mesmo desenho que a sua loja ganha: busca, categorias, fileiras de mais vendidos e o aviso de download na hora em cada produto. Você troca as cores e o
+                    logo.
+                  </p>
+                  <p class="caso__chamada">
+                    Quer ver a sua no lugar dessa? <a href={`${app}/cadastro`}>Crie a sua agora</a>.
+                  </p>
+                </div>
               </div>
             </section>
 
-            <section class="secao" id="preco" aria-labelledby="titulo-preco">
+            <section class="secao secao--branca" id="preco" aria-labelledby="titulo-preco">
               <div class="container">
-                <Cabecalho id="titulo-preco" centro rotulo="Preço" titulo="Um preço por mês. Sem taxa por venda, sem fidelidade." />
+                <Cabecalho id="titulo-preco" centro titulo="Um preço por mês. Sem taxa por venda, sem fidelidade." />
                 <div class="planos">
                   {planos.map((p, i) => {
                     const v = centavos(p.preco_centavos)
                     const destaque = i === planos.length - 1 && planos.length > 1
                     return (
-                      <article class={`plano reveal${destaque ? ' plano--destaque' : ''}`}>
+                      <article class={`plano${destaque ? ' plano--destaque' : ''}`}>
                         <div class="plano__topo">
                           <h3>{p.nome}</h3>
-                          {destaque && <span class="etiqueta etiqueta--marca">Recomendado</span>}
+                          {destaque && <span class="plano__selo">Recomendado</span>}
                         </div>
                         <p class="plano__desc">{p.descricao}</p>
                         <p class="plano__preco">
                           <span class="plano__moeda">R$</span>
                           <strong>{v.inteiro}</strong>
                           <span class="plano__centavos">,{v.cent}</span>
-                          <span class="plano__periodo">/mês</span>
+                          <span class="plano__periodo">por mês</span>
                         </p>
                         <ul class="lista-check">
                           {lista(p.recursos).map((r) => (
@@ -545,7 +519,7 @@ export function PaginaInicial({ env, planos }: { env: Env; planos: Plano[] }) {
                             </li>
                           ))}
                         </ul>
-                        <a class={`btn ${destaque ? 'btn--primario' : 'btn--secundario'} btn--largo`} href={`${app}/cadastro`}>
+                        <a class={`btn ${destaque ? 'btn--primario' : 'btn--secundario'} btn--grande btn--largo`} href={`${app}/cadastro`}>
                           Começar {dias} dias grátis
                         </a>
                         <p class="plano__obs">Sem cartão pra testar. Depois, cobrança mensal no cartão.</p>
@@ -553,28 +527,21 @@ export function PaginaInicial({ env, planos }: { env: Env; planos: Plano[] }) {
                     )
                   })}
                 </div>
-                <p class="secao__nota secao__nota--centro reveal">
+                <p class="secao__nota secao__nota--centro">
                   <strong>Sem taxa por venda:</strong> você paga só a tarifa do Mercado Pago, que fica com ele. Cancela pelo painel quando quiser, e a loja fica no ar até o
                   fim do mês já pago.
                 </p>
               </div>
             </section>
 
-            <section class="secao secao--fundo" id="comparar" aria-labelledby="titulo-comparar">
+            <section class="secao secao--sol" id="comparar" aria-labelledby="titulo-comparar">
               <div class="container">
                 <Cabecalho
                   id="titulo-comparar"
-                  rotulo="Lojinha Pronta x concorrentes"
                   titulo="Quanto fica com você em cada venda"
                   texto="Plataforma de infoproduto não cobra mensalidade, mas fica com um pedaço de cada PDF. Em material barato, esse pedaço passa de 20%. Faça a conta com o seu preço."
                 />
-                <div
-                  class="calculo reveal"
-                  data-calculo
-                  data-pix={PIX_MP}
-                  data-lojinha={menor}
-                  data-concorrentes={JSON.stringify(CONCORRENTES)}
-                >
+                <div class="calculo" data-calculo data-pix={PIX_MP} data-lojinha={menor} data-concorrentes={JSON.stringify(CONCORRENTES)}>
                   <div class="calculo__campos">
                     <label class="calculo__campo">
                       <span>Preço do seu material</span>
@@ -589,45 +556,41 @@ export function PaginaInicial({ env, planos }: { env: Env; planos: Plano[] }) {
                         <input type="text" inputmode="numeric" value={String(CALC_PADRAO.vendas)} data-vendas aria-label="Vendas por mês" />
                       </span>
                     </label>
+                    <p class="calculo__resumo" data-resumo aria-live="polite">
+                      Na Lojinha Pronta você guarda{' '}
+                      <strong>
+                        {reais(
+                          custoMes(CONCORRENTES[0], CALC_PADRAO.preco, CALC_PADRAO.vendas) -
+                            custoMes({ mensal: menor, pct: PIX_MP, fixo: 0 }, CALC_PADRAO.preco, CALC_PADRAO.vendas),
+                        )}{' '}
+                        a mais por mês
+                      </strong>{' '}
+                      do que na Kiwify.
+                    </p>
                   </div>
-                  <div>
-                    <table class="calculo__tabela">
-                      <thead>
-                        <tr>
-                          <th scope="col">Plataforma</th>
-                          <th scope="col" class="num">Custo no mês</th>
-                          <th scope="col" class="num">Fica com você</th>
-                        </tr>
-                      </thead>
-                      <tbody aria-live="polite">
-                        {[{ nome: 'Lojinha Pronta', mensal: menor, pct: PIX_MP, fixo: 0 }, ...CONCORRENTES].map((c, i) => {
-                          const custo = custoMes(c, CALC_PADRAO.preco, CALC_PADRAO.vendas)
-                          return (
-                            <tr class={i === 0 ? 'calculo__nossa' : undefined}>
-                              <th scope="row">{c.nome}</th>
-                              <td class="num" data-custo>{reais(custo)}</td>
-                              <td class="num" data-fica>{reais(CALC_PADRAO.preco * CALC_PADRAO.vendas - custo)}</td>
-                            </tr>
-                          )
-                        })}
-                      </tbody>
-                    </table>
-                  </div>
-                  <p class="calculo__resumo" data-resumo>
-                    Na Lojinha Pronta você guarda{' '}
-                    <strong>
-                      {reais(
-                        custoMes(CONCORRENTES[0], CALC_PADRAO.preco, CALC_PADRAO.vendas) -
-                          custoMes({ mensal: menor, pct: PIX_MP, fixo: 0 }, CALC_PADRAO.preco, CALC_PADRAO.vendas),
-                      )}{' '}
-                      a mais por mês
-                    </strong>{' '}
-                    do que na Kiwify.
-                  </p>
+                  <ul class="calculo__barras" aria-label="Quanto fica com você no mês, em cada plataforma">
+                    {[{ nome: 'Lojinha Pronta', mensal: menor, pct: PIX_MP, fixo: 0 }, ...CONCORRENTES].map((c, i) => {
+                      const bruto = CALC_PADRAO.preco * CALC_PADRAO.vendas
+                      const custo = custoMes(c, CALC_PADRAO.preco, CALC_PADRAO.vendas)
+                      const fica = bruto - custo
+                      return (
+                        <li class={i === 0 ? 'calculo__nossa' : undefined} data-linha style={`--parte:${Math.max(0, fica / bruto).toFixed(4)}`}>
+                          <span class="calculo__nome">{c.nome}</span>
+                          <span class="calculo__trilho" aria-hidden="true">
+                            <span class="calculo__barra"></span>
+                          </span>
+                          <span class="calculo__valores">
+                            <strong class="num" data-fica>{reais(fica)}</strong> ficam com você, <span class="num" data-custo>{reais(custo)}</span> de custo
+                          </span>
+                        </li>
+                      )
+                    })}
+                  </ul>
                 </div>
 
-                <div class="compara reveal">
+                <div class="compara">
                   <table class="compara__tabela">
+                    <caption class="sr-only">Lojinha Pronta comparada com Kiwify, Hotmart e Nuvemshop</caption>
                     <thead>
                       <tr>
                         <th scope="col"><span class="sr-only">Item</span></th>
@@ -648,7 +611,7 @@ export function PaginaInicial({ env, planos }: { env: Env; planos: Plano[] }) {
                     </tbody>
                   </table>
                 </div>
-                <p class="secao__nota secao__nota--centro reveal">
+                <p class="secao__nota secao__nota--centro">
                   Taxas públicas de cada plataforma em novembro de 2026, com pagamento por Pix. Na Lojinha Pronta, o plano {planos.find((p) => p.preco_centavos === menor)?.nome ?? 'mais barato'} mais a tarifa do Pix
                   do Mercado Pago (0,99%), que fica com ele. Kiwify e Hotmart: taxa por venda aprovada. Nuvemshop: plano Essencial com Nuvem Pago. As marcas citadas
                   pertencem aos seus donos.
@@ -656,11 +619,10 @@ export function PaginaInicial({ env, planos }: { env: Env; planos: Plano[] }) {
               </div>
             </section>
 
-            <section class="secao" id="faq" aria-labelledby="titulo-faq">
-              <div class="container faq">
+            <section class="secao secao--branca" id="faq" aria-labelledby="titulo-faq">
+              <div class="container dupla">
                 <Cabecalho
                   id="titulo-faq"
-                  rotulo="Dúvidas"
                   titulo="O que todo mundo pergunta antes de começar"
                   texto={
                     <>
@@ -686,31 +648,32 @@ export function PaginaInicial({ env, planos }: { env: Env; planos: Plano[] }) {
               </div>
             </section>
 
-            <section class="secao secao--fundo" id="sobre" aria-labelledby="titulo-sobre">
-              <div class="container sobre reveal">
-                <p class="rotulo">Sobre</p>
+            <section class="secao" id="sobre" aria-labelledby="titulo-sobre">
+              <div class="container sobre">
                 <h2 class="secao__titulo" id="titulo-sobre">
                   Quem faz a Lojinha Pronta
                 </h2>
-                <p>
-                  Meu nome é Kaique, sou desenvolvedor e criei a Lojinha Pronta depois de perceber uma coisa: tem muita professora vendendo apostila e atividade por PDF no
-                  WhatsApp, mandando arquivo na mão, uma venda de cada vez, cobrando por Pix e conferindo comprovante de madrugada.
-                </p>
-                <p>
-                  Isso não é falta de produto bom. É falta de loja. E orçamento de agência pra fazer loja virtual costuma vir em milhares de reais, com reunião, prazo longo e
-                  conversa técnica que ninguém pediu.
-                </p>
-                <p>
-                  Então eu fiz a loja que eu queria pra elas: você cria sozinha, em minutos, e paga por mês menos que um lanche. Sem reunião, sem orçamento, sem projeto que
-                  vira novela. Você cadastra o material e começa a vender.
-                </p>
-                <p class="sobre__assinatura">— Kaique</p>
+                <div class="sobre__carta">
+                  <p>
+                    Meu nome é Kaique, sou desenvolvedor e criei a Lojinha Pronta depois de perceber uma coisa: tem muita professora vendendo apostila e atividade por PDF no
+                    WhatsApp, mandando arquivo na mão, uma venda de cada vez, cobrando por Pix e conferindo comprovante de madrugada.
+                  </p>
+                  <p>
+                    Isso não é falta de produto bom. É falta de loja. E orçamento de agência pra fazer loja virtual costuma vir em milhares de reais, com reunião, prazo longo e
+                    conversa técnica que ninguém pediu.
+                  </p>
+                  <p>
+                    Então eu fiz a loja que eu queria pra elas: você cria sozinha, em minutos, e paga por mês menos que um lanche. Sem reunião, sem orçamento, sem projeto que
+                    vira novela. Você cadastra o material e começa a vender.
+                  </p>
+                  <p class="sobre__assinatura">— Kaique</p>
+                </div>
               </div>
             </section>
 
             <section class="secao secao--cta" id="contato" aria-labelledby="titulo-cta">
               <div class="container">
-                <div class="cta reveal">
+                <div class="cta">
                   <h2 id="titulo-cta">Bora colocar a sua loja no ar?</h2>
                   <p>Cria a conta, escolhe o endereço e cadastra o primeiro material. São {dias} dias grátis, sem cartão: se não fizer sentido, é só não assinar.</p>
                   <a class="btn btn--primario btn--grande" href={`${app}/cadastro`}>

@@ -10,7 +10,7 @@
   // que não colide com nenhuma página de loja.
   "rules": [
     { "type": "Text", "globs": ["**/*.css", "**/*.js.txt", "**/*.svg"], "fallthrough": true },
-    { "type": "Data", "globs": ["**/*.png", "**/*.woff2"], "fallthrough": true }
+    { "type": "Data", "globs": ["**/*.png", "**/*.webp", "**/*.woff2"], "fallthrough": true }
   ],
 
   "d1_databases": [

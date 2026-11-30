@@ -10,8 +10,13 @@
  */
 :root {
   /* tipografia ------------------------------------------------------------ */
+  /* --fonte é a da vitrine (a lojista troca pelo tema). Painel e apresentação
+     usam as fontes da casa, servidas pelo Worker (src/estaticos.ts). */
   --fonte: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, system-ui, sans-serif;
-  --fonte-titulo: "Fraunces", "Iowan Old Style", Georgia, serif; /* só nos títulos da apresentação */
+  --fonte-casa: "Instrument Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, system-ui, sans-serif;
+  /* Bricolage Grotesque: títulos do painel e da apresentação. O desenho meio
+     recortado à mão combina com quem faz o próprio material. */
+  --fonte-titulo: "Bricolage Grotesque", "Instrument Sans", system-ui, sans-serif;
   --t-1: .75rem;     /* 12 — etiquetas, legendas */
   --t-2: .8125rem;   /* 13 — ajuda, metadados */
   --t-3: .875rem;    /* 14 — texto de interface */
@@ -24,6 +29,8 @@
   --peso-normal: 400;
   --peso-medio: 500;
   --peso-forte: 600;
+  --peso-titulo: 700;
+  --peso-capa: 800;
   --lh-texto: 1.55;
   --lh-titulo: 1.2;
   --lh-capa: 1.05;

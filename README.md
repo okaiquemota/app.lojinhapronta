@@ -149,7 +149,14 @@ vai na frente de cada folha de estilo. Regras da casa:
 - fundo da página em creme (`--fundo`), nunca branco puro; branco só em cartão e campo
 - as quatro cores da casa (petróleo, coral, `--sol`, `--agua`) se revezam em ícones,
   passos e números; cor forte só em detalhe, em área grande só a versão clara
-- serifado (Fraunces) só nos títulos da apresentação; o resto é Inter
+- painel e apresentação usam as fontes da casa, servidas pelo Worker
+  (`public/_lp/fontes/`): Bricolage Grotesque nos títulos (`--fonte-titulo`) e
+  Instrument Sans no texto (`--fonte-casa`). A vitrine continua com `--fonte` e
+  as fontes que a lojista escolhe
+- nada de rótulo em caixa alta acima de título; número em sequência só onde a
+  coisa é mesmo uma sequência (os passos)
+- movimento sem clique só na capa (os avisos de venda chegando); nada de
+  seção que aparece ao rolar
 - sombra só no que flutua (diálogo, barra de salvar, menu aberto)
 - na vitrine, toda cor vem de `--marca` e `--destaque`, que a lojista escolhe
 - a vitrine segue o desenho da Loja do Kiwi de antes: fundo cinza quente, cada

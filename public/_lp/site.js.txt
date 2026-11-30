@@ -1,5 +1,5 @@
 // Apresentação: barra do topo que ganha linha ao rolar, menu do celular,
-// seções que entram ao rolar, link da seção atual e o botão fixo do celular.
+// link da seção atual, o botão fixo do celular e a conta da seção Comparar.
 // Sem este arquivo a página funciona inteira (as perguntas usam <details>).
 document.documentElement.classList.add('js')
 
@@ -40,24 +40,6 @@ document.documentElement.classList.add('js')
     if (e.key === 'Escape' && menu && !menu.hidden) fechar(true)
   })
 
-  // seções entram ao aparecer na tela
-  const revelar = document.querySelectorAll('.reveal')
-  if ('IntersectionObserver' in window && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
-    const obs = new IntersectionObserver(
-      (entradas) => {
-        for (const e of entradas) {
-          if (!e.isIntersecting) continue
-          e.target.setAttribute('data-visivel', '')
-          obs.unobserve(e.target)
-        }
-      },
-      { rootMargin: '0px 0px -6% 0px', threshold: 0.08 },
-    )
-    revelar.forEach((el) => obs.observe(el))
-  } else {
-    revelar.forEach((el) => el.setAttribute('data-visivel', ''))
-  }
-
   // link da seção atual aceso no topo
   const links = [...document.querySelectorAll('.navbar__links a')]
   const secoes = links.map((a) => document.querySelector(a.getAttribute('href'))).filter(Boolean)
@@ -83,7 +65,7 @@ document.documentElement.classList.add('js')
     const nossa = { mensal: Number(calc.dataset.lojinha), pct: pix, fixo: 0 }
     const outras = JSON.parse(calc.dataset.concorrentes)
     const todas = [nossa, ...outras]
-    const linhas = calc.querySelectorAll('tbody tr')
+    const linhas = calc.querySelectorAll('[data-linha]')
     const resumo = calc.querySelector('[data-resumo]')
     const reais = (c) => (c / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
     const custo = (p, preco, n) => Math.round(p.mensal + n * (preco * p.pct + p.fixo))
@@ -93,8 +75,10 @@ document.documentElement.classList.add('js')
       if (!(preco > 0) || !(n > 0)) return
       todas.forEach((p, i) => {
         const c = custo(p, preco, n)
+        const bruto = preco * n
         linhas[i].querySelector('[data-custo]').textContent = reais(c)
-        linhas[i].querySelector('[data-fica]').textContent = reais(preco * n - c)
+        linhas[i].querySelector('[data-fica]').textContent = reais(bruto - c)
+        linhas[i].style.setProperty('--parte', String(Math.max(0, (bruto - c) / bruto)))
       })
       const dif = custo(outras[0], preco, n) - custo(nossa, preco, n)
       resumo.innerHTML =

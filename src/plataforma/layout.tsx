@@ -8,6 +8,7 @@ import { ehAdmin } from '../lib/sessao'
 import { urlEstatico } from '../estaticos'
 import { CaixaAviso, Icone, type Aviso } from './ui'
 import { EMPRESA } from './legal'
+import { AVISOS_VENDA } from './maquete-site'
 
 export function Documento(p: PropsWithChildren<{ titulo: string; descricao?: string; indexar?: boolean; classe?: string }>) {
   return (
@@ -22,7 +23,7 @@ export function Documento(p: PropsWithChildren<{ titulo: string; descricao?: str
           {!p.indexar && <meta name="robots" content="noindex" />}
           <meta name="theme-color" content="#fbf5ec" />
           <link rel="icon" type="image/svg+xml" href={urlEstatico('favicon.svg')} />
-          <link rel="preload" href={urlEstatico('inter-400.woff2')} as="font" type="font/woff2" crossorigin="" />
+          <link rel="preload" href={urlEstatico('instrument-sans.woff2')} as="font" type="font/woff2" crossorigin="" />
           <link rel="stylesheet" href={urlEstatico('plataforma.css')} />
           <script src={urlEstatico('plataforma.js')} defer></script>
         </head>
@@ -287,19 +288,33 @@ export function Painel(
 }
 
 /** Tela simples centralizada: entrar, cadastro, redefinir senha. */
-export function TelaCentral(p: PropsWithChildren<{ titulo: string; subtitulo?: Child; aviso?: Aviso | null; largo?: boolean; rodape?: Child }>) {
+export function TelaCentral(p: PropsWithChildren<{ titulo: string; subtitulo?: Child; aviso?: Aviso | null; largo?: boolean; rodape?: Child; lado?: boolean }>) {
+  const tela = (
+    <main class={`central${p.largo ? ' central--largo' : ''}`}>
+      <Marca />
+      <div class="central__caixa">
+        <h1>{p.titulo}</h1>
+        {p.subtitulo && <p class="central__sub">{p.subtitulo}</p>}
+        <CaixaAviso aviso={p.aviso} />
+        {p.children}
+      </div>
+      {p.rodape && <p class="central__rodape">{p.rodape}</p>}
+    </main>
+  )
   return (
-    <Documento titulo={`${p.titulo} · Lojinha Pronta`} classe="corpo-central">
-      <main class={`central${p.largo ? ' central--largo' : ''}`}>
-        <Marca />
-        <div class="central__caixa">
-          <h1>{p.titulo}</h1>
-          {p.subtitulo && <p class="central__sub">{p.subtitulo}</p>}
-          <CaixaAviso aviso={p.aviso} />
-          {p.children}
+    <Documento titulo={`${p.titulo} · Lojinha Pronta`} classe={p.lado ? 'corpo-central corpo-central--lado' : 'corpo-central'}>
+      {p.lado ? (
+        <div class="acesso">
+          {tela}
+          {/* No computador, ao lado do formulário: como cada venda chega. */}
+          <aside class="acesso__lado" aria-label="Como chega cada venda">
+            <p class="acesso__frase">Cada venda chega assim, com o arquivo já entregue.</p>
+            {raw(AVISOS_VENDA)}
+          </aside>
         </div>
-        {p.rodape && <p class="central__rodape">{p.rodape}</p>}
-      </main>
+      ) : (
+        tela
+      )}
     </Documento>
   )
 }
