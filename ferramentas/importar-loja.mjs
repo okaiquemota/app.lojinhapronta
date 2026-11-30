@@ -7,6 +7,7 @@
  *   node ferramentas/importar-loja.mjs --loja kiwi --origem ../app.lojadokiwi --remote
  *   node ferramentas/importar-loja.mjs ... --so planner-2027      (um produto só)
  *   node ferramentas/importar-loja.mjs ... --simular              (mostra o que faria)
+ *   node ferramentas/importar-loja.mjs ... --so-novos             (só os que ainda não estão na loja)
  *
  * A loja precisa existir antes (cadastro normal). O script:
  *   - cria as categorias que os produtos usam (ou só renomeia, se já existem);
@@ -41,7 +42,7 @@ const LIMITE_DOWNLOADS = 30
 // ───────────────────────────────────────────── argumentos
 
 function argumentos(lista) {
-  const a = { loja: null, origem: null, modo: null, so: null, simular: false }
+  const a = { loja: null, origem: null, modo: null, so: null, simular: false, soNovos: false }
   for (let i = 0; i < lista.length; i++) {
     const v = lista[i]
     if (v === '--loja') a.loja = lista[++i]
@@ -49,10 +50,11 @@ function argumentos(lista) {
     else if (v === '--so') a.so = lista[++i]
     else if (v === '--local' || v === '--remote') a.modo = v
     else if (v === '--simular') a.simular = true
+    else if (v === '--so-novos') a.soNovos = true
     else throw new Error(`Argumento desconhecido: ${v}`)
   }
   if (!a.loja || !a.origem || !a.modo) {
-    throw new Error('Uso: importar-loja.mjs --loja <endereço> --origem <pasta do repo> (--local | --remote) [--so <id>] [--simular]')
+    throw new Error('Uso: importar-loja.mjs --loja <endereço> --origem <pasta do repo> (--local | --remote) [--so <id> | --so-novos] [--simular]')
   }
   return a
 }
@@ -198,8 +200,16 @@ async function main() {
   const categoriasUsadas = new Map()
   const t = new Date().toISOString()
 
-  const ids = Object.keys(catalogo.produtos).filter((id) => !a.so || id === a.so)
-  if (!ids.length) throw new Error(a.so ? `Produto "${a.so}" não está no catalogo.json.` : 'catalogo.json sem produtos.')
+  // --so-novos: só o que ainda não existe na loja. É o modo da rodada diária:
+  // traz o produto novo da semana sem desfazer o que a lojista mudou no painel.
+  const ids = Object.keys(catalogo.produtos).filter((id) => (!a.so || id === a.so) && (!a.soNovos || !existentes.has(id)))
+  if (!ids.length) {
+    if (a.soNovos) {
+      console.log('Nenhum produto novo: a loja já tem todos os do catálogo.')
+      return
+    }
+    throw new Error(a.so ? `Produto "${a.so}" não está no catalogo.json.` : 'catalogo.json sem produtos.')
+  }
 
   for (const id of ids) {
     const c = catalogo.produtos[id]
@@ -273,7 +283,7 @@ async function main() {
   )
   // Endereços do site antigo: só com o catálogo inteiro, para nenhum produto
   // próprio cair em /produtos por não estar nesta rodada.
-  const redirs = a.so
+  const redirs = a.so || a.soNovos
     ? []
     : redirecionamentosAntigos({
         proprios: ids.filter((id) => catalogo.produtos[id].arquivos?.length).map((id) => ({ id, site: catalogo.produtos[id].site })),
