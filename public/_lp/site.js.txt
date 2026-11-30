@@ -1,5 +1,5 @@
 // Apresentação: barra do topo que ganha linha ao rolar, menu do celular,
-// link da seção atual, o botão fixo do celular e a conta da seção Comparar.
+// link da seção atual, o botão fixo do celular e o movimento ao rolar.
 // Sem este arquivo a página funciona inteira (as perguntas usam <details>).
 document.documentElement.classList.add('js')
 
@@ -58,36 +58,6 @@ document.documentElement.classList.add('js')
     )
     secoes.forEach((s) => obs.observe(s))
   }
-  // Lojinha Pronta x concorrentes: refaz a conta com o preço e as vendas da pessoa.
-  const calc = document.querySelector('[data-calculo]')
-  if (calc) {
-    const pix = Number(calc.dataset.pix)
-    const nossa = { mensal: Number(calc.dataset.lojinha), pct: pix, fixo: 0 }
-    const outras = JSON.parse(calc.dataset.concorrentes)
-    const todas = [nossa, ...outras]
-    const linhas = calc.querySelectorAll('[data-linha]')
-    const resumo = calc.querySelector('[data-resumo]')
-    const reais = (c) => (c / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
-    const custo = (p, preco, n) => Math.round(p.mensal + n * (preco * p.pct + p.fixo))
-    const refazer = () => {
-      const preco = Math.round(Number(calc.querySelector('[data-preco]').value.replace(',', '.')) * 100)
-      const n = Math.round(Number(calc.querySelector('[data-vendas]').value))
-      if (!(preco > 0) || !(n > 0)) return
-      todas.forEach((p, i) => {
-        const c = custo(p, preco, n)
-        const bruto = preco * n
-        linhas[i].querySelector('[data-custo]').textContent = reais(c)
-        linhas[i].querySelector('[data-fica]').textContent = reais(bruto - c)
-        linhas[i].style.setProperty('--parte', String(Math.max(0, (bruto - c) / bruto)))
-      })
-      const dif = custo(outras[0], preco, n) - custo(nossa, preco, n)
-      resumo.innerHTML =
-        dif > 0
-          ? `Na Lojinha Pronta você guarda <strong>${reais(dif)} a mais por mês</strong> do que na Kiwify.`
-          : `Vendendo pouco assim, a Kiwify sai ${reais(-dif)} mais barata no mês. Com mais vendas a conta vira: a Lojinha não leva nada de cada venda.`
-    }
-    calc.addEventListener('input', refazer)
-  }
 })()
 
 // Blocos que entram ao rolar (o movimento em si está no fim de site.css).
@@ -96,7 +66,7 @@ document.documentElement.classList.add('js')
   if (!('IntersectionObserver' in window) || matchMedia('(prefers-reduced-motion: reduce)').matches) return
   const grupos = [
     '.secao__cabecalho', '.beneficios > li', '.passo', '.incluso__grupo', '.faixa-cta', '.caso__texto',
-    '.plano', '.calculo__campos', '.calculo__barras', '.compara', '.faq__item', '.sobre__carta', '.cta',
+    '.plano', '.compara', '.faq__item', '.sobre__carta', '.cta',
   ]
   const ver = new IntersectionObserver(
     (entradas) => {

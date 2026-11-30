@@ -274,29 +274,7 @@ ul, ol { margin: 0; padding: 0; list-style: none; }
 .plano--destaque .lista-check svg { color: var(--sol); }
 .plano--destaque :focus-visible { outline-color: var(--superficie); }
 
-/* Lojinha Pronta x concorrentes: a conta com o preço da pessoa vira barra */
-.calculo {
-  display: grid; grid-template-columns: minmax(0, 4fr) minmax(0, 7fr); gap: clamp(var(--e-6), 5vw, var(--e-12)); align-items: start;
-  padding: clamp(var(--e-5), 4vw, var(--e-10)); border-radius: var(--r-4); background: var(--superficie);
-}
-@media (max-width: 859px) { .calculo { grid-template-columns: 1fr; } }
-.calculo__campos { display: grid; gap: var(--e-4); }
-.calculo__campo { display: grid; gap: var(--e-2); font-size: var(--t-3); font-weight: var(--peso-medio); color: var(--texto-2); }
-.calculo__entrada { display: flex; align-items: center; gap: var(--e-2); height: var(--controle-grande); padding-inline: var(--e-4); border: 1px solid var(--borda-forte); border-radius: var(--r-2); background: var(--superficie); font-size: var(--t-5); color: var(--texto); }
-.calculo__entrada:focus-within { border-color: var(--marca); box-shadow: var(--anel); }
-.calculo__entrada input { flex: 1; min-width: 0; border: 0; background: none; font: inherit; color: inherit; font-variant-numeric: tabular-nums; }
-.calculo__entrada input:focus { outline: none; }
-.calculo__resumo { margin-top: var(--e-2); font-size: var(--t-5); line-height: 1.4; color: var(--texto-2); }
-.calculo__resumo strong { color: var(--texto); }
-.calculo__barras { display: grid; gap: var(--e-5); }
-.calculo__barras li { display: grid; gap: var(--e-2); }
-.calculo__nome { font-weight: var(--peso-forte); }
-.calculo__trilho { display: block; height: 1.25rem; border-radius: var(--r-cheio); background: var(--fundo-2); overflow: hidden; }
-.calculo__barra { display: block; height: 100%; width: calc(var(--parte, 0) * 100%); border-radius: inherit; background: var(--borda-forte); transition: width .4s var(--curva); }
-.calculo__nossa .calculo__barra { background: var(--agua); }
-.calculo__nossa .calculo__nome { color: var(--agua); }
-.calculo__valores { font-size: var(--t-3); color: var(--texto-2); }
-.calculo__valores strong { color: var(--texto); font-weight: var(--peso-forte); }
+/* Lojinha Pronta x concorrentes: uma tabela só, com uma linha de exemplo em reais */
 .compara { max-width: 62rem; margin: var(--e-10) auto 0; border-radius: var(--r-4); background: var(--superficie); overflow: hidden; }
 .compara__tabela { width: 100%; border-collapse: collapse; font-size: var(--t-3); }
 .compara__tabela th, .compara__tabela td { padding: var(--e-4); border-bottom: 1px solid var(--borda); text-align: left; vertical-align: top; }
@@ -304,6 +282,10 @@ ul, ol { margin: 0; padding: 0; list-style: none; }
 .compara__tabela tbody th { font-weight: var(--peso-forte); color: var(--texto); }
 .compara__tabela td { color: var(--texto-2); }
 .compara__tabela tr:last-child th, .compara__tabela tr:last-child td { border-bottom: 0; }
+.compara__exemplo th, .compara__exemplo td { font-size: var(--t-4); }
+.compara__exemplo strong { font-family: var(--fonte-titulo); font-size: var(--t-6); font-weight: var(--peso-titulo); letter-spacing: -.02em; color: var(--texto); font-variant-numeric: tabular-nums; }
+.compara__exemplo .compara__nossa strong { color: var(--agua); }
+@media (max-width: 639px) { .compara__exemplo strong { font-size: var(--t-5); } }
 .compara__nossa { background: color-mix(in srgb, var(--agua) 9%, var(--superficie)); }
 .compara__tabela td.compara__nossa { font-weight: var(--peso-medio); color: var(--texto); }
 .compara__tabela thead .compara__nossa { color: var(--agua); }
@@ -418,15 +400,6 @@ ul, ol { margin: 0; padding: 0; list-style: none; }
   /* o que vem: o quadradinho de cor gira até assentar */
   .incluso__grupo.surge .icone-quadro { transform: scale(0) rotate(-30deg); transition: transform .6s var(--curva-mola) calc(var(--i, 0) * 90ms + .2s); }
   .incluso__grupo.surge.visto .icone-quadro { transform: none; }
-
-  /* comparar: as barras crescem quando a conta aparece, e andam quando o preço muda */
-  .calculo__barra { transition: width .5s var(--curva), transform 1.1s var(--curva); transform-origin: left; }
-  .calculo__barras.surge .calculo__barra { transform: scaleX(0); }
-  .calculo__barras.surge.visto .calculo__barra { transform: none; }
-  .calculo__barras.surge.visto li:nth-child(2) .calculo__barra { transition-delay: 0s, .15s; }
-  .calculo__barras.surge.visto li:nth-child(3) .calculo__barra { transition-delay: 0s, .3s; }
-  .calculo__barras.surge.visto li:nth-child(4) .calculo__barra { transition-delay: 0s, .45s; }
-  .calculo__barras.surge { opacity: 1; transform: none; }
 
   /* planos: sobem um pouco embaixo do mouse */
   .plano { transition: opacity .7s var(--curva), transform .45s var(--curva-mola), box-shadow .45s var(--curva); }
