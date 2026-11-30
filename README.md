@@ -81,6 +81,10 @@ Pesquisada na Nuvemshop, na Shopify e na Loja Integrada:
   imprimir etc., com modelos prontos, no menu e/ou no rodapé e no sitemap. A
   linha `[banners]` no texto põe os banners da página ali.
 
+Para preencher tudo isso de uma vez (a loja da casa, ou a de uma cliente),
+`ferramentas/aparencia-loja.mjs` lê `ferramentas/lojas/<loja>/aparencia.json`
+e as imagens da pasta. Em produção: Actions → **Aparência da loja**.
+
 ## Pastas
 
 | caminho | o quê |

@@ -1,0 +1,42 @@
+{
+  "logo": "logo.png",
+  "icone": "icone.png",
+  "tema": {
+    "fonte_titulo": "fredoka",
+    "fonte_texto": "nunito",
+    "cor_fundo": "",
+    "cabecalho": "claro",
+    "rodape": "claro",
+    "cantos": "redondos",
+    "titulos": "normal",
+    "titulo_destaques": "Mais vendidos",
+    "mostrar_categorias": true,
+    "mostrar_blocos_categoria": true,
+    "mostrar_como_funciona": true
+  },
+  "banners": [
+    {
+      "posicao": "carrossel",
+      "imagem": "banner-fim-de-ano.webp",
+      "celular": "banner-fim-de-ano-mobile.webp",
+      "link": "/produtos",
+      "texto": "Fim de ano pronto para imprimir: Kit Amigo Secreto, Atividades de Natal e Planner 2027, com download na hora"
+    }
+  ],
+  "paginas": [
+    {
+      "titulo": "Dúvidas",
+      "slug": "duvidas",
+      "conteudo": "## Vou receber algum material impresso ou físico em casa?\nNão. Os produtos são arquivos digitais, em PDF de alta resolução, prontos para imprimir. Nada é enviado pelo correio.\n\n## Quanto tempo demora para receber o arquivo?\nÉ automático. Você paga com Pix, cartão ou boleto pelo Mercado Pago e o botão de download aparece na mesma hora. O link também chega no seu e-mail e fica em Minhas compras.\n\n## Posso compartilhar o PDF com outras pessoas ou em grupos?\nNão. Ao comprar, você recebe uma licença de uso pessoal e intransferível. Não é permitido revender, doar, modificar ou distribuir o arquivo em grupos de WhatsApp, Telegram, Google Drive ou qualquer outra plataforma. Você pode salvar o arquivo nos seus aparelhos e imprimir quantas vezes quiser para usar em casa, na igreja, na sala de aula ou em eventos.\n\n## Posso vender os materiais impressos?\nNão é permitida a venda dos materiais impressos com fins comerciais nem a produção em massa. Os direitos autorais e o design pertencem à Loja do Kiwi, e o uso é pessoal, pedagógico e comunitário.\n\n## Como funciona o reembolso?\nSeguindo o Código de Defesa do Consumidor, você tem 7 dias para se arrepender, contados da data da compra. Fale com a gente pelo WhatsApp ou e-mail informando o número do pedido.",
+      "no_menu": 1,
+      "no_rodape": 1,
+      "ordem": 1
+    }
+  ],
+  "redirecionamentos": [
+    [
+      "/duvidas/",
+      "/pagina/duvidas"
+    ]
+  ]
+}
