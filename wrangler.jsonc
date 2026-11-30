@@ -62,5 +62,11 @@
     { "pattern": "*/*", "zone_name": "lojinhapronta.com.br" }
   ],
 
+  // O banco (D1) mora no leste dos EUA. Sem isto, o Worker roda perto de quem
+  // acessa (São Paulo) e cada consulta atravessa o continente; uma tela do
+  // painel faz várias em série. Rodando ao lado do banco, a viagem longa vira
+  // uma só por página.
+  "placement": { "region": "aws:us-east-1" },
+
   "observability": { "enabled": true }
 }

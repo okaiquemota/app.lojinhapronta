@@ -1,6 +1,6 @@
 import type { Context } from 'hono'
 import { deleteCookie, getCookie, setCookie } from 'hono/cookie'
-import type { Env, Usuario } from '../tipos'
+import type { Env, Loja, Usuario } from '../tipos'
 import { agora, somarDias } from './formato'
 import { gerarToken, sha256 } from './seguranca'
 
@@ -41,6 +41,30 @@ export async function usuarioDaSessao(c: C): Promise<Usuario | null> {
   )
     .bind(await sha256(token), agora())
     .first<Usuario>()
+}
+
+/**
+ * Usuário e loja da sessão numa ida só ao banco. O banco fica nos EUA; cada
+ * consulta em série é uma viagem de ida e volta, então o painel junta as duas.
+ */
+export async function usuarioELojaDaSessao(c: C): Promise<{ usuario: Usuario; loja: Loja | null } | null> {
+  const token = getCookie(c, nomeCookie(c))
+  if (!token || token.length > 100) return null
+  const id = await sha256(token)
+  const quando = agora()
+  const [u, l] = await c.env.DB.batch([
+    c.env.DB.prepare(
+      `SELECT u.id, u.email, u.nome, u.criado_em FROM sessoes s JOIN usuarios u ON u.id = s.usuario_id
+       WHERE s.id = ? AND s.expira_em > ?`,
+    ).bind(id, quando),
+    c.env.DB.prepare(
+      `SELECT l.* FROM sessoes s JOIN lojas l ON l.dono_id = s.usuario_id
+       WHERE s.id = ? AND s.expira_em > ?`,
+    ).bind(id, quando),
+  ])
+  const usuario = (u?.results?.[0] as Usuario | undefined) ?? null
+  if (!usuario) return null
+  return { usuario, loja: (l?.results?.[0] as Loja | undefined) ?? null }
 }
 
 export async function fecharSessao(c: C): Promise<void> {
