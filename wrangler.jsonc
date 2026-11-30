@@ -6,11 +6,11 @@
   "compatibility_flags": ["nodejs_compat"],
 
   // CSS, JS e ícones de public/_lp/ entram no Worker como texto, e as imagens da
-  // apresentação (PNG) como bytes (src/estaticos.ts). Saem em /_lp/, um caminho
+  // apresentação (PNG) e as fontes (WOFF2) como bytes (src/estaticos.ts). Saem em /_lp/, um caminho
   // que não colide com nenhuma página de loja.
   "rules": [
     { "type": "Text", "globs": ["**/*.css", "**/*.js.txt", "**/*.svg"], "fallthrough": true },
-    { "type": "Data", "globs": ["**/*.png"], "fallthrough": true }
+    { "type": "Data", "globs": ["**/*.png", "**/*.woff2"], "fallthrough": true }
   ],
 
   "d1_databases": [

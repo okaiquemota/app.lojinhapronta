@@ -9,8 +9,6 @@ import { urlEstatico } from '../estaticos'
 import { CaixaAviso, Icone, type Aviso } from './ui'
 import { EMPRESA } from './legal'
 
-const FONTES = 'https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap'
-
 export function Documento(p: PropsWithChildren<{ titulo: string; descricao?: string; indexar?: boolean; classe?: string }>) {
   return (
     <>
@@ -24,9 +22,7 @@ export function Documento(p: PropsWithChildren<{ titulo: string; descricao?: str
           {!p.indexar && <meta name="robots" content="noindex" />}
           <meta name="theme-color" content="#fbf5ec" />
           <link rel="icon" type="image/svg+xml" href={urlEstatico('favicon.svg')} />
-          <link rel="preconnect" href="https://fonts.googleapis.com" />
-          <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="" />
-          <link rel="stylesheet" href={FONTES} />
+          <link rel="preload" href={urlEstatico('inter-400.woff2')} as="font" type="font/woff2" crossorigin="" />
           <link rel="stylesheet" href={urlEstatico('plataforma.css')} />
           <script src={urlEstatico('plataforma.js')} defer></script>
         </head>
