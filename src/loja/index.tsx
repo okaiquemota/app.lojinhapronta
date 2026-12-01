@@ -25,6 +25,7 @@ import { urlDaLoja } from '../lib/dominio'
 import { cabecalhosVitrine } from '../lib/cabecalhos'
 import { destinoAntigo } from '../lib/redirecionamentos'
 import { gerarId } from '../lib/seguranca'
+import { carimbarPdf, emSequencia } from '../lib/carimbo-pdf'
 import { mediaTexto, nomePublico } from '../lib/avaliacoes'
 
 type C = Context<{ Bindings: Env; Variables: VarsLoja }>
@@ -1316,15 +1317,25 @@ app.get('/pedido/:token/baixar/:item', async (c) => {
     await obj.body.cancel()
     return limiteAtingido(c)
   }
-  return respostaDeArquivo(obj, nome)
+  return respostaDeArquivo(c.env, loja, pedido, obj, key!, nome)
 })
 
-function respostaDeArquivo(obj: R2ObjectBody, nome: string | null) {
+/**
+ * Entrega o arquivo. PDF de loja com carimbo ligado sai com o nome, o e-mail e
+ * o pedido da compradora no rodapé de cada página (src/lib/carimbo-pdf.ts);
+ * se o carimbo não der certo por qualquer motivo, sai o original.
+ */
+async function respostaDeArquivo(env: Env, loja: Loja, pedido: Pedido, obj: R2ObjectBody, key: string, nome: string | null) {
   const arquivo = (nome ?? 'arquivo').replace(/["\\\r\n]/g, '')
-  return new Response(obj.body, {
+  const ehPdf = /\.pdf$/i.test(arquivo) || obj.httpMetadata?.contentType === 'application/pdf'
+  const carimbo =
+    ehPdf && loja.carimbo_pdf
+      ? await carimbarPdf(env.ARQUIVOS, key, obj.size, { nome: pedido.cliente_nome, email: pedido.cliente_email, pedido: pedido.numero, loja: loja.nome })
+      : null
+  return new Response(carimbo ? emSequencia(obj.body, carimbo) : obj.body, {
     headers: {
       'Content-Type': obj.httpMetadata?.contentType ?? 'application/octet-stream',
-      'Content-Length': String(obj.size),
+      'Content-Length': String(obj.size + (carimbo?.length ?? 0)),
       'Content-Disposition': `attachment; filename="${arquivo.replace(/[^\x20-\x7e]/g, '_')}"; filename*=UTF-8''${encodeURIComponent(arquivo)}`,
       'Cache-Control': 'private, no-store',
       'X-Content-Type-Options': 'nosniff',
@@ -1396,7 +1407,7 @@ app.get('/pedido/:token/baixar/:item/:arquivo', async (c) => {
     await obj.body.cancel()
     return limiteAtingido(c)
   }
-  return respostaDeArquivo(obj, a.arquivo_nome)
+  return respostaDeArquivo(c.env, loja, pedido, obj, a.arquivo_key, a.arquivo_nome)
 })
 
 // ── meus pedidos (sem senha: o link vai para o e-mail) ─────────────────────

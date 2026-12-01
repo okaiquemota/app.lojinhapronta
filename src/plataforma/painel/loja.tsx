@@ -350,6 +350,15 @@ export function rotasLoja(app: AppPainel) {
           <Marcador nome="aberta" marcado={!!l.aberta} rotulo="Loja aberta" ajuda="Desmarcada, a vitrine mostra “voltamos logo” e ninguém compra. Quem já comprou continua baixando." />
         </Cartao>
 
+        <Cartao titulo="Proteção dos arquivos">
+          <Marcador
+            nome="carimbo_pdf"
+            marcado={!!l.carimbo_pdf}
+            rotulo="Carimbar o nome da compradora nos PDFs"
+            ajuda="Cada página do PDF baixado ganha, no rodapé, uma linha discreta com o nome, o e-mail e o número do pedido de quem comprou. Quem pensa em repassar o arquivo pensa duas vezes, e se ele aparecer por aí você sabe de onde saiu. O arquivo que você enviou não muda."
+          />
+        </Cartao>
+
         <Cartao titulo="E-mails automáticos">
           <Marcador
             nome="lembrete_pagamento"
@@ -396,7 +405,7 @@ export function rotasLoja(app: AppPainel) {
     const doc = soNumeros(campo(f.documento, 20))
     await c.env.DB.prepare(
       `UPDATE lojas SET whatsapp = ?, instagram = ?, email_contato = ?, responsavel = ?, documento = ?, cidade_uf = ?, sobre = ?, ga4 = ?, meta_pixel = ?,
-         aberta = ?, lembrete_pagamento = ?, pedir_avaliacao = ?, atualizada_em = ? WHERE id = ?`,
+         aberta = ?, lembrete_pagamento = ?, pedir_avaliacao = ?, carimbo_pdf = ?, atualizada_em = ? WHERE id = ?`,
     )
       .bind(
         normalizarWhatsapp(campo(f.whatsapp, 30)),
@@ -411,6 +420,7 @@ export function rotasLoja(app: AppPainel) {
         f.aberta ? 1 : 0,
         f.lembrete_pagamento ? 1 : 0,
         f.pedir_avaliacao ? 1 : 0,
+        f.carimbo_pdf ? 1 : 0,
         agora(),
         l.id,
       )
