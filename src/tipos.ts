@@ -108,6 +108,8 @@ export type Loja = {
   lembrete_pagamento: number
   /** 1 = três dias depois da compra, pede a avaliação por e-mail. */
   pedir_avaliacao: number
+  /** 1 = carimba nome, e-mail e pedido da compradora no rodapé dos PDFs baixados. */
+  carimbo_pdf: number
   ultimo_pedido: number
   criada_em: string
   atualizada_em: string
