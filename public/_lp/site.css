@@ -471,3 +471,31 @@ ul, ol { margin: 0; padding: 0; list-style: none; }
     @keyframes balancar { from { transform: translateY(5rem) rotate(-10deg); } to { transform: rotate(-2.5deg); } }
   }
 }
+
+/* ── Mudança de plataforma (#mudar) ─────────────────────────────────────── */
+.mudar { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--e-12); align-items: center; }
+@media (max-width: 899px) { .mudar { grid-template-columns: 1fr; gap: var(--e-8); } }
+.mudar__origens { display: flex; flex-wrap: wrap; gap: var(--e-2); margin-top: var(--e-6); padding: 0; list-style: none; }
+.mudar__origens li {
+  padding: var(--e-1) var(--e-3); border: 1.5px solid var(--texto); border-radius: var(--r-cheio);
+  background: var(--superficie); font-size: var(--t-3); font-weight: var(--peso-forte);
+}
+.mudar__botoes { display: flex; flex-wrap: wrap; gap: var(--e-3); margin-top: var(--e-8); }
+.mudar__botoes .btn svg { flex: none; }
+@media (max-width: 639px) { .mudar__botoes .btn { width: 100%; justify-content: center; } }
+.mudar__passos { display: grid; gap: var(--e-3); margin: 0; padding: 0; list-style: none; }
+.mudar__passos > li {
+  display: grid; grid-template-columns: auto 1fr; gap: var(--e-4); align-items: start;
+  padding: var(--e-5); border-radius: var(--r-4); background: var(--superficie);
+}
+.mudar__num {
+  display: grid; place-items: center; width: 2.25rem; height: 2.25rem; border-radius: 50%;
+  background: var(--marca); color: var(--superficie); font-family: var(--fonte-titulo); font-weight: var(--peso-capa);
+}
+.mudar__passos > li:nth-child(2) .mudar__num { background: var(--agua); }
+.mudar__passos > li:nth-child(3) .mudar__num { background: var(--texto); }
+.mudar__passos h3 { font-size: var(--t-5); letter-spacing: -.02em; }
+.mudar__passos p { margin-top: var(--e-1); color: var(--texto-2); font-size: var(--t-3); }
+.mudar__passos > li.mudar__ajuda { display: block; padding: var(--e-3) var(--e-5); background: transparent; }
+.mudar__ajuda p { margin: 0; }
+.mudar__ajuda strong { color: var(--texto); }

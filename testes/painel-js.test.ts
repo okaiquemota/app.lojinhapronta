@@ -139,3 +139,94 @@ describe('campo de preço com máscara de banco', () => {
     assert.equal(campoMoeda('').input.value, '')
   })
 })
+
+describe('painel: vários arquivos de uma vez (mudança de plataforma)', () => {
+  function lote(nomes: { nome: string; bytes: number }[], falha: string | null = null) {
+    const dom = new JSDOM(
+      `<form method="post" data-lote data-lote-arquivo="/painel/arquivos" data-lote-imagem="/painel/importar/imagem">
+        <div class="campo campo-arquivo">
+          <input id="c-arquivos" type="file" name="arquivos" multiple data-lote-arquivos data-lote-max="${50 * MB}" data-lote-max-imagem="${8 * MB}" data-lote-limite="60" data-max-texto="50 MB" />
+        </div>
+        <p data-lote-status></p>
+        <button>Enviar arquivos</button>
+      </form>`,
+      { runScripts: 'outside-only' },
+    )
+    const w = dom.window as any
+    const destinos: string[] = []
+    let enviado = false
+    w.HTMLFormElement.prototype.submit = function () {
+      enviado = true
+    }
+    w.XMLHttpRequest = class {
+      upload = {}
+      status = 200
+      responseText = ''
+      onload: () => void = () => {}
+      url = ''
+      nome = ''
+      open(_m: string, url: string) {
+        this.url = url
+      }
+      setRequestHeader(k: string, v: string) {
+        if (k === 'x-nome-arquivo') this.nome = decodeURIComponent(v)
+      }
+      send() {
+        destinos.push(this.url)
+        if (this.nome === falha) this.status = 500
+        else this.responseText = JSON.stringify({ key: `k-${this.nome}` })
+        setTimeout(() => this.onload(), 0)
+      }
+    }
+    w.eval(js)
+    const input = w.document.querySelector('#c-arquivos') as HTMLInputElement
+    const arquivos = nomes.map((n) => {
+      const f = new w.File(['x'], n.nome)
+      Object.defineProperty(f, 'size', { value: n.bytes })
+      return f
+    })
+    Object.defineProperty(input, 'files', { configurable: true, get: () => arquivos })
+    input.form!.dispatchEvent(new w.Event('submit', { bubbles: true, cancelable: true }))
+    const form = input.form!
+    const ocultos = (nome: string) => Array.from(form.querySelectorAll<HTMLInputElement>(`input[type=hidden][name=${nome}]`)).map((i) => i.value)
+    return { destinos, enviado: () => enviado, ocultos, doc: w.document as Document }
+  }
+  const esperar = () => new Promise((r) => setTimeout(r, 30))
+
+  it('sobe um por um, foto pela rota de imagem, e manda só as chaves', async () => {
+    const r = lote([
+      { nome: 'alfabeto.pdf', bytes: MB },
+      { nome: 'alfabeto.jpg', bytes: MB },
+    ])
+    await esperar()
+    assert.deepEqual(r.destinos, ['/painel/arquivos', '/painel/importar/imagem'])
+    assert.deepEqual(r.ocultos('arquivo_key'), ['k-alfabeto.pdf'])
+    assert.deepEqual(r.ocultos('arquivo_original'), ['alfabeto.pdf'])
+    assert.deepEqual(r.ocultos('imagem_key'), ['k-alfabeto.jpg'])
+    assert.equal(r.enviado(), true)
+  })
+
+  it('um arquivo que falha não derruba o lote', async () => {
+    const r = lote(
+      [
+        { nome: 'a.pdf', bytes: MB },
+        { nome: 'b.pdf', bytes: MB },
+      ],
+      'a.pdf',
+    )
+    await esperar()
+    assert.deepEqual(r.ocultos('arquivo_key'), ['k-b.pdf'])
+    assert.deepEqual(r.ocultos('falhas'), ['a.pdf'])
+    assert.equal(r.enviado(), true)
+  })
+
+  it('não começa se algum arquivo passa do plano', async () => {
+    const r = lote([
+      { nome: 'ok.pdf', bytes: MB },
+      { nome: 'enorme.pdf', bytes: 200 * MB },
+    ])
+    await esperar()
+    assert.equal(r.destinos.length, 0)
+    assert.match(r.doc.querySelector('.campo__erro')!.textContent!, /enorme\.pdf \(200 MB\)/)
+  })
+})

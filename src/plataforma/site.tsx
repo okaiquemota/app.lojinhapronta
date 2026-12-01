@@ -17,6 +17,7 @@ import { CELULAR } from './maquete-site'
 const WHATS = '5516982157266'
 const zap = (texto: string) => `https://wa.me/${WHATS}?text=${encodeURIComponent(texto)}`
 const ZAP_DUVIDA = zap('Oi! Vi a Lojinha Pronta e queria tirar uma dúvida antes de criar a minha loja.')
+const ZAP_MUDANCA = zap('Oi! Já vendo meus materiais em outro lugar e quero trazer a minha loja pra Lojinha Pronta.')
 
 const ico = (svg: string) => raw(svg)
 
@@ -188,7 +189,26 @@ const INCLUSO = [
   },
 ]
 
+/** De onde a lojista costuma vir: só nomes, para ela se reconhecer. */
+const DE_ONDE = ['Hotmart', 'Kiwify', 'Nuvemshop', 'WordPress', 'Drive e WhatsApp']
+
+const MUDANCA = [
+  { titulo: 'Crie a loja', texto: 'Leva um minuto, e o teste é sem cartão. A loja antiga continua no ar enquanto você monta a nova.' },
+  {
+    titulo: 'Traga a planilha',
+    texto: 'A lista de produtos que a plataforma antiga exporta, com nome, preço e descrição. Não tem? Preencha o nosso modelo no Excel.',
+  },
+  {
+    titulo: 'Solte os PDFs de uma vez',
+    texto: 'Selecione todos os arquivos juntos. Cada um acha o seu produto pelo nome, e a foto com o mesmo nome vira a capa.',
+  },
+]
+
 const PERGUNTAS = [
+  {
+    p: 'Já vendo em outra plataforma. Dá pra trazer tudo?',
+    r: 'Dá, e a mudança é grátis. No painel você importa a planilha de produtos da Hotmart, Kiwify, Nuvemshop ou WordPress e sobe todos os PDFs de uma vez, sem cadastrar um por um. Se travar, me chama no WhatsApp que eu ajudo a terminar.',
+  },
   {
     p: 'Em qual plataforma a loja é feita?',
     r: 'Na própria Lojinha Pronta. Você não instala nada, não contrata hospedagem e não atualiza plugin: entra no painel, cadastra o produto e pronto. A gente cuida do servidor, da segurança e das atualizações.',
@@ -604,6 +624,50 @@ export function PaginaInicial({ env, planos }: { env: Env; planos: Plano[] }) {
                   do Mercado Pago (0,99%), que fica com ele. Kiwify e Hotmart: taxa por venda aprovada. Nuvemshop: plano Essencial com Nuvem Pago. As marcas citadas
                   pertencem aos seus donos.
                 </p>
+              </div>
+            </section>
+
+            <section class="secao secao--agua" id="mudar" aria-labelledby="titulo-mudar">
+              <div class="container mudar">
+                <div class="mudar__texto">
+                  <Cabecalho
+                    id="titulo-mudar"
+                    titulo="Já vende em outro lugar? A mudança é grátis."
+                    texto="Traga os seus materiais sem pagar nada a mais e sem cadastrar um por um. Funciona pra quem vem de:"
+                  />
+                  <ul class="mudar__origens" aria-label="Plataformas de onde dá pra trazer a loja">
+                    {DE_ONDE.map((o) => (
+                      <li>{o}</li>
+                    ))}
+                  </ul>
+                  <div class="mudar__botoes">
+                    <a class="btn btn--primario btn--grande" href={`${app}/cadastro`}>
+                      Criar loja e trazer tudo
+                    </a>
+                    <a class="btn btn--secundario btn--grande" href={ZAP_MUDANCA} target="_blank" rel="noopener noreferrer">
+                      {ico(I.ZAP)}
+                      Quero ajuda na mudança
+                    </a>
+                  </div>
+                </div>
+                <ol class="mudar__passos">
+                  {MUDANCA.map((p, i) => (
+                    <li>
+                      <span class="mudar__num" aria-hidden="true">
+                        {i + 1}
+                      </span>
+                      <div>
+                        <h3>{p.titulo}</h3>
+                        <p>{p.texto}</p>
+                      </div>
+                    </li>
+                  ))}
+                  <li class="mudar__ajuda">
+                    <p>
+                      Travou em alguma parte? Me chama no WhatsApp que eu ajudo a terminar a mudança, <strong>sem custo</strong>.
+                    </p>
+                  </li>
+                </ol>
               </div>
             </section>
 

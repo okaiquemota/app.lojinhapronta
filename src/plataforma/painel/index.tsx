@@ -4,6 +4,7 @@ import { usuarioELojaDaSessao } from '../../lib/sessao'
 import { TelaCentral } from '../layout'
 import { rotasInicio } from './inicio'
 import { rotasProdutos } from './produtos'
+import { rotasImportar } from './importar'
 import { rotasVendas } from './vendas'
 import { rotasLoja } from './loja'
 import { rotasRecebimento } from './recebimento'
@@ -41,6 +42,7 @@ painel.use('*', async (c, next) => {
 rotasInicio(painel)
 rotasClientes(painel)
 rotasProdutos(painel)
+rotasImportar(painel)
 rotasVendas(painel)
 rotasLoja(painel)
 rotasRecebimento(painel)

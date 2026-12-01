@@ -214,6 +214,94 @@ document.addEventListener('submit', (e) => {
   xhr.send(arquivo)
 })
 
+// Mudança de plataforma (painel/importar.tsx): vários arquivos de uma vez.
+// Cada um sobe direto para o armazenamento, um por vez, com o andamento na
+// tela; no fim o formulário leva só as chaves. Imagem vira capa do PDF de
+// mesmo nome. Um arquivo que falha não derruba o lote: os outros seguem.
+document.addEventListener('submit', (e) => {
+  const form = e.target
+  if (!form.matches?.('form[data-lote]') || typeof XMLHttpRequest === 'undefined') return
+  const input = form.querySelector('input[type=file][data-lote-arquivos]')
+  const status = form.querySelector('[data-lote-status]')
+  const arquivos = Array.from(input?.files || [])
+  if (!input || !arquivos.length) return
+  e.preventDefault()
+  e.stopImmediatePropagation()
+  const max = Number(input.dataset.loteMax) || Infinity
+  const maxImg = Number(input.dataset.loteMaxImagem) || Infinity
+  const limite = Number(input.dataset.loteLimite) || 60
+  const ehImagem = (a) => /\.(jpe?g|png|webp)$/i.test(a.name)
+  if (arquivos.length > limite) {
+    mostrarErroArquivo(input, `Escolha até ${limite} arquivos por vez. Depois é só mandar o resto.`)
+    return
+  }
+  const grandes = arquivos.filter((a) => a.size > (ehImagem(a) ? maxImg : max))
+  if (grandes.length) {
+    const nomes = grandes.map((a) => `${a.name} (${mbTexto(a.size)})`).join(', ')
+    mostrarErroArquivo(input, `Grande demais: ${nomes}. O máximo do seu plano é ${input.dataset.maxTexto || mbTexto(max)} por arquivo, e 8 MB por foto. Tire esses da seleção e tente de novo.`)
+    return
+  }
+  mostrarErroArquivo(input, '')
+  const botao = e.submitter || form.querySelector('button:not([type=button])')
+  if (botao) {
+    botao.dataset.textoOriginal ??= botao.textContent
+    botao.disabled = true
+    botao.setAttribute('aria-busy', 'true')
+  }
+  const falhas = []
+  const oculto = (nome, valor) => {
+    const i = document.createElement('input')
+    i.type = 'hidden'
+    i.name = nome
+    i.value = valor
+    form.append(i)
+  }
+  const subir = (a, n) =>
+    new Promise((pronto) => {
+      const xhr = new XMLHttpRequest()
+      xhr.open('PUT', ehImagem(a) ? form.dataset.loteImagem : form.dataset.loteArquivo)
+      xhr.setRequestHeader('Content-Type', a.type || 'application/octet-stream')
+      xhr.setRequestHeader('x-nome-arquivo', encodeURIComponent(a.name))
+      const texto = (pct) => `Enviando ${n} de ${arquivos.length}: ${a.name}${pct == null ? '' : ` (${pct}%)`}`
+      if (status) status.textContent = texto(null)
+      if (botao) botao.textContent = `Enviando ${n} de ${arquivos.length}…`
+      xhr.upload.onprogress = (ev) => {
+        if (status && ev.lengthComputable) status.textContent = texto(Math.round((ev.loaded / ev.total) * 100))
+      }
+      xhr.onerror = () => {
+        falhas.push(a.name)
+        pronto()
+      }
+      xhr.onload = () => {
+        let r = {}
+        try {
+          r = JSON.parse(xhr.responseText)
+        } catch {}
+        if (xhr.status !== 200 || !r.key) falhas.push(a.name)
+        else {
+          oculto(ehImagem(a) ? 'imagem_key' : 'arquivo_key', r.key)
+          oculto(ehImagem(a) ? 'imagem_original' : 'arquivo_original', a.name)
+        }
+        pronto()
+      }
+      xhr.send(a)
+    })
+  ;(async () => {
+    for (let i = 0; i < arquivos.length; i++) await subir(arquivos[i], i + 1)
+    if (falhas.length === arquivos.length) {
+      destravar(botao)
+      if (status) status.textContent = ''
+      erroNoFormulario(form, 'Nenhum arquivo subiu. Confira a internet e tente de novo.')
+      return
+    }
+    if (falhas.length) oculto('falhas', falhas.join(' | ').slice(0, 2000))
+    input.removeAttribute('name') // já subiram: não manda de novo
+    if (status) status.textContent = 'Criando os produtos…'
+    if (botao) botao.textContent = 'Criando os produtos…'
+    form.submit()
+  })()
+})
+
 // Todo formulário que muda alguma coisa trava o botão enquanto envia.
 document.addEventListener('submit', (e) => {
   const form = e.target
