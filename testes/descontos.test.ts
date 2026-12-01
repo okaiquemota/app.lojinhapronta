@@ -110,11 +110,26 @@ describe('repartir o total entre os itens', () => {
   })
 })
 
-describe('lembrete de pagamento', async () => {
-  const { janelaDoLembrete } = await import('../src/lib/lembretes')
-  it('só pedidos entre 1 e 24 horas atrás', () => {
-    const agora = Date.parse('2026-12-01T12:00:00.000Z')
-    assert.deepEqual(janelaDoLembrete(agora), { de: '2026-11-30T12:00:00.000Z', ate: '2026-12-01T11:00:00.000Z' })
+describe('lembretes de carrinho e de pagamento', async () => {
+  const { janelaDosLembretes, lembreteDaVez, HORA } = await import('../src/lib/recuperacao')
+  const t0 = Date.parse('2026-12-01T12:00:00.000Z')
+  it('busca o que ficou parado entre 1 e 72 horas atrás', () => {
+    assert.deepEqual(janelaDosLembretes(t0), { de: '2026-11-28T12:00:00.000Z', ate: '2026-12-01T11:00:00.000Z' })
+  })
+  it('1º lembrete de 1 a 24 horas depois', () => {
+    assert.equal(lembreteDaVez(t0, t0 + 30 * 60_000, null, false), null)
+    assert.equal(lembreteDaVez(t0, t0 + HORA, null, false), 1)
+    assert.equal(lembreteDaVez(t0, t0 + 23 * HORA, null, false), 1)
+    assert.equal(lembreteDaVez(t0, t0 + 25 * HORA, null, false), null) // perdeu o 1º: não ganha o 2º
+  })
+  it('2º lembrete de 24 a 72 horas, com 12 horas de folga do 1º', () => {
+    const primeiro = t0 + 2 * HORA
+    assert.equal(lembreteDaVez(t0, t0 + 10 * HORA, primeiro, false), null)
+    assert.equal(lembreteDaVez(t0, t0 + 24 * HORA, primeiro, false), 2)
+    assert.equal(lembreteDaVez(t0, t0 + 24 * HORA, t0 + 23 * HORA, false), null)
+    assert.equal(lembreteDaVez(t0, t0 + 35 * HORA, t0 + 23 * HORA, false), 2)
+    assert.equal(lembreteDaVez(t0, t0 + 30 * HORA, primeiro, true), null)
+    assert.equal(lembreteDaVez(t0, t0 + 72 * HORA, primeiro, false), null)
   })
 })
 

@@ -58,6 +58,34 @@ export function rotasRelatorios(app: AppPainel) {
         .bind(loja.id, desde12)
         .all<{ id: string | null; nome: string; n: number; soma: number }>(),
     ])
+    // Recuperação de carrinho (src/lib/recuperacao.ts e lembretes.ts), 30 dias.
+    const [lembretes, recuperadas, abandonadas] = await Promise.all([
+      env.DB.prepare(
+        `SELECT (SELECT COUNT(*) FROM pedidos WHERE loja_id = ?1 AND lembrete_enviado_em >= ?2)
+              + (SELECT COUNT(*) FROM pedidos WHERE loja_id = ?1 AND lembrete2_enviado_em >= ?2)
+              + (SELECT COUNT(*) FROM carrinhos_abandonados WHERE loja_id = ?1 AND lembrete1_em >= ?2)
+              + (SELECT COUNT(*) FROM carrinhos_abandonados WHERE loja_id = ?1 AND lembrete2_em >= ?2) AS n,
+                (SELECT COUNT(*) FROM carrinhos_abandonados WHERE loja_id = ?1 AND voltou_em >= ?2) AS voltaram`,
+      )
+        .bind(loja.id, desde30)
+        .first<{ n: number; voltaram: number }>(),
+      // Venda recuperada: pedido pago depois de um lembrete do pedido, ou
+      // criado depois do lembrete do carrinho.
+      env.DB.prepare(
+        `SELECT COUNT(*) AS n, COALESCE(SUM(total_centavos), 0) AS soma FROM pedidos p
+          WHERE p.loja_id = ?1 AND p.status = 'pago' AND p.pago_em >= ?2 AND p.total_centavos > 0
+            AND ((p.lembrete_enviado_em IS NOT NULL AND p.pago_em > p.lembrete_enviado_em)
+              OR EXISTS (SELECT 1 FROM carrinhos_abandonados ca WHERE ca.pedido_id = p.id AND ca.lembrete1_em IS NOT NULL AND ca.lembrete1_em < p.criado_em))`,
+      )
+        .bind(loja.id, desde30)
+        .first<{ n: number; soma: number }>(),
+      env.DB.prepare(
+        `SELECT (SELECT COUNT(*) FROM carrinhos_abandonados WHERE loja_id = ?1 AND pedido_id IS NULL AND criado_em >= ?2)
+              + (SELECT COUNT(*) FROM pedidos WHERE loja_id = ?1 AND criado_em >= ?2 AND total_centavos > 0 AND status <> 'pago') AS n`,
+      )
+        .bind(loja.id, desde30)
+        .first<{ n: number }>(),
+    ])
     const ofertaN = ofertas.results.reduce((s, o) => s + o.n, 0)
     const ofertaSoma = ofertas.results.reduce((s, o) => s + o.soma, 0)
 
@@ -202,6 +230,44 @@ export function rotasRelatorios(app: AppPainel) {
             </Cartao>
           </>
         )}
+
+        <Cartao
+          titulo="Compras abandonadas"
+          descricao={
+            (recuperadas?.n ?? 0) > 0
+              ? `Últimos 30 dias: os lembretes trouxeram de volta ${plural(recuperadas!.n, 'venda', 'vendas')}, somando ${reais(recuperadas!.soma)}.`
+              : 'Últimos 30 dias. Quem escreve o e-mail no carrinho ou gera o Pix e não paga recebe até dois lembretes.'
+          }
+        >
+          {loja.lembrete_pagamento ? (
+            <table class="tabela">
+              <tbody>
+                <tr>
+                  <td>Compras que ficaram pela metade</td>
+                  <td class="num">{abandonadas?.n ?? 0}</td>
+                </tr>
+                <tr>
+                  <td>Lembretes enviados</td>
+                  <td class="num">{lembretes?.n ?? 0}</td>
+                </tr>
+                <tr>
+                  <td>Voltaram ao carrinho pelo e-mail</td>
+                  <td class="num">{lembretes?.voltaram ?? 0}</td>
+                </tr>
+                <tr>
+                  <td>Vendas recuperadas</td>
+                  <td class="num" style="white-space:nowrap">
+                    {recuperadas?.n ?? 0} · {reais(recuperadas?.soma ?? 0)}
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          ) : (
+            <p class="texto-suave">
+              Os lembretes estão desligados. <a href="/painel/configuracoes">Ligar em Dados da loja</a>
+            </p>
+          )}
+        </Cartao>
       </>,
     )
   })

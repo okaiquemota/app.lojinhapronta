@@ -363,8 +363,8 @@ export function rotasLoja(app: AppPainel) {
           <Marcador
             nome="lembrete_pagamento"
             marcado={!!l.lembrete_pagamento}
-            rotulo="Lembrar quem não terminou de pagar"
-            ajuda="Quem gerou o Pix ou o boleto e não pagou recebe um e-mail só, entre 1 e 24 horas depois, com o botão para pagar."
+            rotulo="Recuperar compras abandonadas"
+            ajuda="Quem escreveu o e-mail no carrinho ou gerou o Pix e não pagou recebe até dois lembretes, 1 hora e 24 horas depois, com o botão para terminar a compra. Quem pedir para parar não recebe mais. O resultado aparece em Relatórios."
           />
           <Marcador
             nome="pedir_avaliacao"

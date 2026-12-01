@@ -15,6 +15,7 @@ import { plano as buscarPlano } from './lojas'
 import { criarPreferencia, descritorFatura, metodoDoPagamento, pagamentosDaReferencia, buscarPagamento, type Pagamento } from './mercadopago'
 import { gerarId, gerarToken } from './seguranca'
 import { ofertaDoCarrinho } from './oferta'
+import { fecharCarrinhos } from './recuperacao'
 import { calcularDescontos, codigoDeCupom, type Calculo, type Cupom, type LinhaDesconto, type Promocao } from './descontos'
 
 export class ErroVenda extends Error {}
@@ -136,6 +137,7 @@ export async function criarPedido(
     cupom_codigo: calc.cupom?.codigo ?? null,
     so_pix: comPix && calc.linhas.some((l) => l.rotulo.endsWith('no Pix')) ? 1 : 0,
     lembrete_enviado_em: null,
+    lembrete2_enviado_em: null,
     avaliacao_pedida_em: null,
   }
 
@@ -174,6 +176,8 @@ export async function criarPedido(
          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       ).bind(gerarId(), pedido.id, p.id, p.nome, preco, p.arquivo_key, p.arquivo_nome, p.limite_downloads, oferta),
     ),
+    // O carrinho guardado dela virou pedido: sai da fila de lembretes de carrinho.
+    fecharCarrinhos(env, loja.id, pedido.cliente_email, pedido.id),
   ])
 
   const urlPedido = `${urlVitrine}/pedido/${pedido.token}`
@@ -257,6 +261,7 @@ export async function criarVendaManual(
     cupom_codigo: null,
     so_pix: 0,
     lembrete_enviado_em: null,
+    lembrete2_enviado_em: null,
     avaliacao_pedida_em: null,
   }
   await env.DB.batch([

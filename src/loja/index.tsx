@@ -27,6 +27,8 @@ import { destinoAntigo } from '../lib/redirecionamentos'
 import { gerarId } from '../lib/seguranca'
 import { carimbarPdf, emSequencia } from '../lib/carimbo-pdf'
 import { mediaTexto, nomePublico } from '../lib/avaliacoes'
+import { carrinhoPorToken, descadastrar, guardarCarrinho } from '../lib/recuperacao'
+import { contarPorIp, excedeuPorIp } from '../lib/protecao'
 
 type C = Context<{ Bindings: Env; Variables: VarsLoja }>
 const app = new Hono<{ Bindings: Env; Variables: VarsLoja }>()
@@ -741,13 +743,13 @@ type Contas = {
 }
 
 /** A conta do carrinho duas vezes quando a loja dá desconto no Pix: com e sem. */
-async function contasDoCarrinho(c: C, produtos: Produto[]): Promise<Contas> {
+async function contasDoCarrinho(c: C, produtos: Produto[], o: { cupom?: string; oferta?: string } = {}): Promise<Contas> {
   const loja = c.get('loja')
-  const marcada = lerOferta(c)
+  const marcada = o.oferta || lerOferta(c)
   const oferta = produtos.length ? await ofertaDoCarrinho(c.env, loja.id, produtos, marcada) : null
   const ofertaAceita = !!oferta && oferta.produto.id === marcada
   const precos = [...produtos.map((p) => p.preco_centavos), ...(ofertaAceita ? [oferta!.preco] : [])]
-  const cupom = lerCupom(c)
+  const cupom = o.cupom || lerCupom(c)
   const [normal, pix] = await Promise.all([
     contaDoCarrinho(c.env, loja, precos, { cupom }),
     loja.desconto_pix > 0 ? contaDoCarrinho(c.env, loja, precos, { cupom, comPix: true }) : null,
@@ -822,6 +824,7 @@ function TelaCarrinho({
   nome,
   email,
   pagamentosOk,
+  cupomAtual,
 }: {
   c: C
   produtos: Produto[]
@@ -831,6 +834,8 @@ function TelaCarrinho({
   nome?: string
   email?: string
   pagamentosOk: boolean
+  /** Cupom gravado nesta mesma resposta (o cookie da requisição ainda é o velho). */
+  cupomAtual?: string
 }) {
   const base = c.get('base')
   const loja = c.get('loja')
@@ -853,7 +858,7 @@ function TelaCarrinho({
     )
   }
   const podePagar = total === 0 || pagamentosOk
-  const cupomDigitado = lerCupom(c)
+  const cupomDigitado = cupomAtual ?? lerCupom(c)
   const avisoCupom = erroCupom ?? (conta.codigoInexistente ? `Não existe cupom ${cupomDigitado} nesta loja.` : conta.avisoCupom)
   return (
     <Bloco>
@@ -934,7 +939,13 @@ function TelaCarrinho({
 
         <div class="carrinho__finalizar">
           {podePagar ? (
-            <form method="post" action={ir(base, '/finalizar')} class="formulario" data-enviando={total === 0 ? 'Liberando…' : 'Indo para o pagamento…'}>
+            <form
+              method="post"
+              action={ir(base, '/finalizar')}
+              class="formulario"
+              data-enviando={total === 0 ? 'Liberando…' : 'Indo para o pagamento…'}
+              data-guardar-contato={loja.lembrete_pagamento ? ir(base, '/carrinho/contato') : undefined}
+            >
               <h2>Para quem enviamos os arquivos?</h2>
               {erro && (
                 <AvisoLoja tipo="erro" papel="alert">
@@ -953,7 +964,10 @@ function TelaCarrinho({
                 <span>Confirme o e-mail</span>
                 <input name="email2" type="email" required maxlength={200} autocomplete="off" autocapitalize="none" spellcheck={false} />
               </label>
-              <p class="nota">O link dos arquivos chega neste e-mail. Confira com atenção.</p>
+              <p class="nota">
+                O link dos arquivos chega neste e-mail. Confira com atenção.
+                {loja.lembrete_pagamento ? ' Se a compra ficar pela metade, mandamos um lembrete.' : ''}
+              </p>
               {total > 0 && contas.pix ? (
                 <>
                   <button class="btn btn--comprar" name="pagar" value="pix">
@@ -1041,6 +1055,117 @@ app.post('/carrinho/oferta', async (c) => {
   const id = campo(f.produto, 40)
   gravarOferta(c, f.aceitar && /^[0-9a-f-]{36}$/.test(id) ? id : '')
   return c.redirect(ir(c.get('base'), '/carrinho#oferta'))
+})
+
+// Recuperação de carrinho: o loja.js manda o e-mail assim que a compradora
+// termina de digitar. Se ela não finalizar, o cron manda até dois lembretes
+// (src/lib/recuperacao.ts). Sem JS, nada é guardado antes do clique em pagar.
+app.post('/carrinho/contato', async (c) => {
+  const loja = c.get('loja')
+  c.header('Cache-Control', 'no-store')
+  if (!loja.lembrete_pagamento) return c.body(null, 204)
+  const f = await c.req.parseBody()
+  const email = campo(f.email, 200).toLowerCase()
+  const produtos = await produtosDoCarrinho(c)
+  if (!emailValido(email) || !produtos.length) return c.body(null, 204)
+  if (await excedeuPorIp(c, 'carrinho', 30, 60)) return c.body(null, 429)
+  await contarPorIp(c, 'carrinho')
+  const contas = await contasDoCarrinho(c, produtos)
+  await guardarCarrinho(c.env, loja.id, {
+    nome: campo(f.nome, 80),
+    email,
+    produtos: produtos.map((p) => p.id),
+    cupom: lerCupom(c),
+    oferta: contas.ofertaAceita ? contas.oferta!.produto.id : '',
+    total: contas.pix?.total ?? contas.normal.total,
+  })
+  return c.body(null, 204)
+})
+
+// O botão "Voltar ao carrinho" do e-mail: devolve o carrinho como estava, com
+// nome e e-mail já preenchidos.
+app.get('/carrinho/voltar/:token', async (c) => {
+  const loja = c.get('loja')
+  const ca = await carrinhoPorToken(c.env, loja.id, c.req.param('token'))
+  if (!ca) return c.redirect(ir(c.get('base'), '/carrinho'))
+  if (ca.pedido_id) {
+    // Já virou pedido: o lugar certo é a página dele.
+    const p = await c.env.DB.prepare('SELECT token FROM pedidos WHERE id = ?').bind(ca.pedido_id).first<{ token: string }>()
+    return c.redirect(ir(c.get('base'), p ? `/pedido/${p.token}` : '/carrinho'))
+  }
+  if (!ca.voltou_em) await c.env.DB.prepare('UPDATE carrinhos_abandonados SET voltou_em = ? WHERE id = ?').bind(new Date().toISOString(), ca.id).run()
+  const ids = ca.produtos.split('.').filter((x) => /^[0-9a-f-]{36}$/.test(x))
+  const juntos = [...new Set([...lerCarrinho(c), ...ids])].slice(0, 30)
+  gravarCarrinho(c, juntos)
+  if (ca.cupom) gravarCupom(c, ca.cupom)
+  if (ca.oferta) gravarOferta(c, ca.oferta)
+  // A tela usa os cookies desta mesma resposta: monta com os valores novos.
+  const produtos = juntos.length
+    ? (
+        await c.env.DB.prepare(`SELECT * FROM produtos WHERE ${VITRINE} AND id IN (${juntos.map(() => '?').join(',')})`)
+          .bind(loja.id, ...juntos)
+          .all<Produto>()
+      ).results
+    : []
+  const cupom = ca.cupom || lerCupom(c)
+  const [ok, contas] = await Promise.all([contaConectada(c.env, loja.id), contasDoCarrinho(c, produtos, { cupom, oferta: ca.oferta })])
+  return pagina(
+    c,
+    { titulo: 'Carrinho', indexar: false },
+    <TelaCarrinho c={c} produtos={produtos} contas={contas} pagamentosOk={!!ok} nome={ca.cliente_nome} email={ca.cliente_email} cupomAtual={cupom} />,
+  )
+})
+
+// "Não quero mais receber": o link do e-mail abre a confirmação (robô de
+// antivírus que abre links não descadastra ninguém); o botão e o
+// "cancelar inscrição" do Gmail (List-Unsubscribe-Post) fazem o POST.
+async function emailDoDescadastro(c: C): Promise<string | null> {
+  const loja = c.get('loja')
+  const tipo = c.req.param('tipo')
+  const token = c.req.param('token') ?? ''
+  if (tipo === 'p') return (await pedidoPorToken(c.env, loja.id, token))?.cliente_email ?? null
+  if (tipo === 'c') return (await carrinhoPorToken(c.env, loja.id, token))?.cliente_email ?? null
+  return null
+}
+
+app.get('/descadastrar/:tipo/:token', async (c) => {
+  const email = await emailDoDescadastro(c)
+  if (!email) return naoEncontrado(c)
+  return pagina(
+    c,
+    { titulo: 'Parar os lembretes', indexar: false },
+    <Bloco>
+      <div class="vazio">
+        <h1>Parar os lembretes</h1>
+        <p>
+          {c.get('loja').nome} não vai mais mandar lembretes de compra nem pedido de avaliação para <strong>{email}</strong>. Os e-mails com os arquivos das suas compras continuam
+          chegando.
+        </p>
+        <form method="post" data-enviando="Salvando…">
+          <button class="btn">Não quero mais receber</button>
+        </form>
+      </div>
+    </Bloco>,
+  )
+})
+
+app.post('/descadastrar/:tipo/:token', async (c) => {
+  const email = await emailDoDescadastro(c)
+  if (!email) return naoEncontrado(c)
+  await descadastrar(c.env, c.get('loja').id, email)
+  return pagina(
+    c,
+    { titulo: 'Pronto', indexar: false },
+    <Bloco>
+      <div class="vazio">
+        <h1>Pronto</h1>
+        <p>Você não vai mais receber lembretes desta loja.</p>
+        <a class="btn" href={ir(c.get('base'), '/produtos')}>
+          Ver os produtos
+        </a>
+      </div>
+    </Bloco>,
+  )
 })
 
 app.post('/finalizar', async (c) => {

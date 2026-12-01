@@ -7,7 +7,7 @@ import type { Env } from '../tipos'
  */
 export async function enviarEmail(
   env: Env,
-  msg: { para: string; assunto: string; html: string; nomeRemetente: string; responderPara?: string },
+  msg: { para: string; assunto: string; html: string; nomeRemetente: string; responderPara?: string; cabecalhos?: Record<string, string> },
 ): Promise<boolean> {
   if (!env.RESEND_API_KEY) {
     console.log(`[email desligado] para=${msg.para} assunto=${msg.assunto}`)
@@ -25,6 +25,7 @@ export async function enviarEmail(
         subject: msg.assunto,
         html: msg.html,
         reply_to: msg.responderPara || undefined,
+        headers: msg.cabecalhos,
       }),
       signal: AbortSignal.timeout(10_000),
     })
