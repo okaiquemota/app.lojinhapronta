@@ -50,6 +50,11 @@ export function Privacidade({ l, base }: { l: Loja; base: string }) {
               <td>Emitir o pedido, enviar o link do arquivo e dar suporte</td>
             </tr>
             <tr>
+              <td>Nome e e-mail escritos no carrinho</td>
+              <td>Ao preencher o carrinho, mesmo sem finalizar</td>
+              <td>Lembrar uma compra que ficou pela metade: no máximo dois e-mails, com link para parar de receber</td>
+            </tr>
+            <tr>
               <td>Dados de pagamento</td>
               <td>No checkout do Mercado Pago</td>
               <td>Processar o Pix, o cartão ou o boleto: ficam com o Mercado Pago, não com esta loja</td>
@@ -77,7 +82,8 @@ export function Privacidade({ l, base }: { l: Loja; base: string }) {
           <strong>Obrigação legal:</strong> guardamos registros de acesso e dados fiscais pelo prazo que a lei exige.
         </li>
         <li>
-          <strong>Legítimo interesse:</strong> dados de navegação, para manter o site funcionando e seguro.
+          <strong>Legítimo interesse:</strong> dados de navegação, para manter o site funcionando e seguro, e o lembrete de compra não finalizada, que você pode
+          parar a qualquer momento pelo link do próprio e-mail.
         </li>
       </ul>
       <h2>Com quem compartilhamos</h2>

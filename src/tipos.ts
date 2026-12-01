@@ -104,7 +104,7 @@ export type Loja = {
   isenta: number                  // 1 = loja da casa: no ar sem mensalidade (migrations/0005)
   /** % de desconto para quem paga com Pix (0 = sem). */
   desconto_pix: number
-  /** 1 = manda o lembrete de Pix/boleto não pago (src/lib/lembretes.ts). */
+  /** 1 = recupera carrinho abandonado e Pix/boleto não pago (src/lib/recuperacao.ts e lembretes.ts). */
   lembrete_pagamento: number
   /** 1 = três dias depois da compra, pede a avaliação por e-mail. */
   pedir_avaliacao: number
@@ -216,6 +216,8 @@ export type Pedido = {
   cupom_codigo: string | null
   so_pix: number
   lembrete_enviado_em: string | null
+  /** 2º lembrete de pagamento, de 24 a 72 horas depois (src/lib/lembretes.ts). */
+  lembrete2_enviado_em: string | null
   avaliacao_pedida_em: string | null
 }
 

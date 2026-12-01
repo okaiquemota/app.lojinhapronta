@@ -211,3 +211,33 @@ addEventListener('pageshow', (e) => {
     tocar()
   })
 })()
+
+// Carrinho: assim que a compradora termina de digitar o e-mail, a loja guarda
+// o carrinho para mandar um lembrete se a compra ficar pela metade (só quando a
+// lojista deixou ligado; o formulário avisa).
+;(() => {
+  const form = document.querySelector('form[data-guardar-contato]')
+  if (!form) return
+  let ultimo = ''
+  const guardar = () => {
+    const email = (form.elements.email?.value || '').trim().toLowerCase()
+    const nome = (form.elements.nome?.value || '').trim()
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) return
+    const chave = `${nome}|${email}`
+    if (chave === ultimo) return
+    ultimo = chave
+    fetch(form.dataset.guardarContato, {
+      method: 'POST',
+      body: new URLSearchParams({ nome, email }),
+      credentials: 'same-origin',
+      keepalive: true,
+    }).catch(() => {})
+  }
+  form.addEventListener('change', (e) => {
+    if (e.target.name === 'email' || e.target.name === 'nome') guardar()
+  })
+  // Fechou a aba ainda dentro do campo: o "change" não chega a disparar.
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') guardar()
+  })
+})()
