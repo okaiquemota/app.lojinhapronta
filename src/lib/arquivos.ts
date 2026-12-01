@@ -82,6 +82,29 @@ export async function enviarArquivoDireto(
   return { key, nome, tamanho: gravado }
 }
 
+/** Envio direto de uma foto (capa vinda da mudança de plataforma), em fluxo para o R2. */
+export async function enviarImagemDireto(env: Env, lojaId: string, req: Request): Promise<{ key: string }> {
+  const tipo = (req.headers.get('content-type') || '').split(';')[0].trim().toLowerCase()
+  const ext = TIPOS_IMAGEM[tipo]
+  if (!ext) throw new Error('Imagem precisa ser JPG, PNG ou WEBP.')
+  const tamanho = Number(req.headers.get('content-length') || 0)
+  if (!req.body || !(tamanho > 0)) throw new Error('Imagem vazia.')
+  if (tamanho > MAX_IMAGEM) throw new Error('Imagem grande demais (máximo 8 MB).')
+  const key = `img/${lojaId}/${gerarId()}.${ext}`
+  const obj = await env.ARQUIVOS.put(key, req.body, { httpMetadata: { contentType: tipo } })
+  if ((obj?.size ?? tamanho) > MAX_IMAGEM) {
+    await env.ARQUIVOS.delete(key)
+    throw new Error('Imagem grande demais (máximo 8 MB).')
+  }
+  return { key }
+}
+
+/** Confere que uma imagem enviada direto é mesmo desta loja e existe. */
+export async function imagemDaLoja(env: Env, lojaId: string, key: string): Promise<string | null> {
+  if (!new RegExp(`^img/${lojaId}/[0-9a-f-]{36}\\.(jpg|png|webp|gif)$`).test(key)) return null
+  return (await env.ARQUIVOS.head(key)) ? key : null
+}
+
 /** Confere que um arquivo enviado direto é mesmo desta loja e existe. */
 export async function arquivoDaLoja(env: Env, lojaId: string, key: string): Promise<{ key: string; nome: string; tamanho: number } | null> {
   if (!key.startsWith(`arq/${lojaId}/`) || key.includes('..')) return null

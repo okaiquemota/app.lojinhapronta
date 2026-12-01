@@ -49,9 +49,15 @@ function Lista({ c, produtos, categorias, q }: { c: Ctx; produtos: Produto[]; ca
       <Cartao>
         <Vazio titulo="Nenhum produto ainda" icone="produtos">
           <p>Cadastre o primeiro: nome, preço, uma foto e o arquivo que a cliente recebe depois de pagar.</p>
-          <Botao href="/painel/produtos/novo" icone="mais">
-            Cadastrar produto
-          </Botao>
+          <div class="grupo-botoes">
+            <Botao href="/painel/produtos/novo" icone="mais">
+              Cadastrar produto
+            </Botao>
+            <Botao href="/painel/importar" tipo="secundario" icone="subir">
+              Trazer de outra plataforma
+            </Botao>
+          </div>
+          <p>Já vende na Hotmart, Kiwify, Nuvemshop ou pelo WhatsApp? Traga tudo de uma vez, com a planilha e os PDFs.</p>
         </Vazio>
       </Cartao>
     )
@@ -641,9 +647,14 @@ export function rotasProdutos(app: AppPainel) {
         ativo: 'produtos',
         titulo: 'Produtos',
         acoes: (
-          <Botao href="/painel/produtos/novo" icone="mais">
-            Novo produto
-          </Botao>
+          <div class="grupo-botoes">
+            <Botao href="/painel/importar" tipo="secundario" icone="subir">
+              Enviar vários
+            </Botao>
+            <Botao href="/painel/produtos/novo" icone="mais">
+              Novo produto
+            </Botao>
+          </div>
         ),
       },
       <Lista c={c} produtos={r.results} categorias={categorias} q={q} />,
