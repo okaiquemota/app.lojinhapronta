@@ -22,12 +22,28 @@ Hashtags (5 por post, alternar): A #atividadespedagogicas #materialpedagogico #p
 | sáb 02/01 | Reel | reel-20 "3 coisas que fazem você perder venda" |
 | dom 03/01 | Foto | post-18 "Drive e WhatsApp ou loja?" |
 | seg 04/01 | Reel | reel-21 "Banner de volta às aulas" |
-| ter 05/01 | Foto | post-19 "Faltam 4 semanas pra fevereiro" |
+| seg 28/12 12h | Foto | post-19 "Faltam 5 semanas pra fevereiro" |
 | qua 06/01 | Reel | reel-22 "Erro no PDF depois de vender" |
 | qui 07/01 | Foto | post-20 "Uma tarde" |
 | sex 08/01 | Reel | reel-23 "Quanto custa a Lojinha Pronta?" |
 | sáb 09/01 | Foto | post-21 "A loja faz o resto" |
 | dom 10/01 | Reel | reel-24 "Perdi o PDF" |
+
+
+## Mudança de 04/12 (Kaique: dois conteúdos por dia)
+As 9 de janeiro foram para dezembro, às 12h, como segundo conteúdo do dia (sempre o tipo que falta no dia: reel em dia de foto, foto em dia de reel). As legendas abaixo valem iguais.
+
+| Data | Hora | Tipo | Peça | Já tem às 19h30 |
+|---|---|---|---|---|
+| ter 08/12 | 12h | Reel | reel-20 perder-venda | post-6 |
+| qua 09/12 | 12h | Foto | post-18 drive-ou-loja | reel-7 |
+| sex 11/12 | 12h | Reel | reel-22 pdf-com-erro | post-7 |
+| dom 13/12 | 12h | Foto | post-20 uma-tarde | reel-8 |
+| ter 15/12 | 12h | Reel | reel-23 quanto-custa | post-5 |
+| sex 18/12 | 12h | Reel | reel-21 banner | post-8 |
+| sáb 19/12 | 12h | Foto | post-21 o-resto | reel-11 |
+| ter 22/12 | 12h | Reel | reel-24 perdi-o-pdf | post-10 |
+| seg 28/12 | 12h | Foto | post-19 faltam-5-semanas | reel-18 |
 
 ## Legendas
 
@@ -87,8 +103,8 @@ Drive e WhatsApp funcionam, até a venda número 10 do dia. Na loja, o preço fi
 Sua loja já está com cara de volta às aulas? No painel você troca o banner em um minuto, põe vários (no topo, no meio da página inicial ou numa página sua) e cada um leva pra um produto ou categoria. Teste 7 dias grátis, link na bio.
 #atividadesemPDF #atividadesprontas #recursospedagogicos #voltaasaulas #produtodigital
 
-**ter 05/01 · post-19-faltam-4-semanas.png**
-Faltam 4 semanas pra fevereiro. Dá tempo de subir os PDFs, pôr capa e preço, conectar o Mercado Pago e fazer uma compra de teste. Teste a Lojinha Pronta 7 dias grátis, link na bio.
+**seg 28/12, 12h · post-19-faltam-5-semanas.png**
+Faltam 5 semanas pra fevereiro. Dá tempo de subir os PDFs, pôr capa e preço, conectar o Mercado Pago e fazer uma compra de teste. Teste a Lojinha Pronta 7 dias grátis, link na bio.
 #atividadespedagogicas #materialpedagogico #professoraempreendedora #voltaasaulas #educacaoinfantil
 
 **qua 06/01 · reel-22-pdf-com-erro.mp4**
