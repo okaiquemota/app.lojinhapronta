@@ -10,7 +10,7 @@ import type { Pedido } from '../../tipos'
 
 type Cliente = { email: string; nome: string; compras: number; gasto: number; primeira: string; ultima: string }
 
-async function clientes(c: Ctx, q: string, limite: number): Promise<Cliente[]> {
+export async function clientes(c: Ctx, q: string, limite: number): Promise<Cliente[]> {
   const args: unknown[] = [c.get('loja').id]
   let filtro = ''
   if (q) {

@@ -737,3 +737,27 @@ document.addEventListener('input', (e) => {
   modo.addEventListener('change', atualizar)
   atualizar()
 })()
+
+// Busca geral do topo do painel: Ctrl K (ou ⌘K no Mac) e "/" levam o foco
+// para ela de qualquer tela; Esc devolve. O atalho mostrado acompanha o sistema.
+{
+  const busca = document.querySelector('[data-busca-global]')
+  if (busca) {
+    const mac = /Mac|iPhone|iPad/.test(navigator.platform)
+    const dica = busca.parentElement.querySelector('kbd')
+    if (dica && mac) dica.textContent = '⌘K'
+    document.addEventListener('keydown', (e) => {
+      const digitando = /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName ?? '') || document.activeElement?.isContentEditable
+      if ((e.key === 'k' || e.key === 'K') && (e.ctrlKey || e.metaKey)) {
+        e.preventDefault()
+        busca.focus()
+        busca.select()
+      } else if (e.key === '/' && !digitando) {
+        e.preventDefault()
+        busca.focus()
+      } else if (e.key === 'Escape' && document.activeElement === busca) {
+        busca.blur()
+      }
+    })
+  }
+}

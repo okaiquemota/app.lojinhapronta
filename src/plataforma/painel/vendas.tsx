@@ -1,6 +1,6 @@
 import type { AppPainel, Ctx } from './comum'
 import { tela } from './comum'
-import { Abas, Botao, Busca, Campo, Cartao, Icone, Marcador, Nota, Vazio, avisar, Etiqueta } from '../ui'
+import { Abas, Botao, Busca, Campo, Cartao, Icone, Marcador, Nota, Paginacao, Vazio, avisar, Etiqueta, paginaDaQuery } from '../ui'
 import { EtiquetaStatus, TabelaPedidos } from './inicio'
 import type { Pedido, Produto } from '../../tipos'
 import { campo, centavosDeTexto, dataHoraBR, emailValido, reais } from '../../lib/formato'
@@ -108,30 +108,51 @@ export function rotasVendas(app: AppPainel) {
 
   app.get('/pedidos', async (c) => {
     const loja = c.get('loja')
-    const filtro = c.req.query('ver') === 'pagos' ? 'pago' : c.req.query('ver') === 'pendentes' ? 'pendente' : null
+    const FILTROS: Record<string, string[]> = { pagos: ['pago'], pendentes: ['pendente'], cancelados: ['cancelado', 'reembolsado'] }
+    const ver = c.req.query('ver') ?? ''
+    const filtro = FILTROS[ver] ?? null
     const busca = (c.req.query('q') ?? '').trim().slice(0, 80)
-    const conds = ['loja_id = ?']
-    const args: unknown[] = [loja.id]
-    if (filtro) {
-      conds.push('status = ?')
-      args.push(filtro)
-    }
+    const pagina = paginaDaQuery(c.req.query('pagina'))
+    const POR_PAGINA = 50
+
+    // A busca vale para a lista e para as contagens das abas; a aba, só para a lista.
+    const condBusca: string[] = []
+    const argsBusca: unknown[] = []
     if (busca) {
       const n = Number(busca.replace('#', ''))
       if (Number.isInteger(n) && n > 0) {
-        conds.push('numero = ?')
-        args.push(n)
+        condBusca.push('numero = ?')
+        argsBusca.push(n)
       } else {
-        conds.push('(cliente_email LIKE ? OR cliente_nome LIKE ?)')
-        args.push(`%${busca}%`, `%${busca}%`)
+        condBusca.push('(cliente_email LIKE ? OR cliente_nome LIKE ?)')
+        argsBusca.push(`%${busca}%`, `%${busca}%`)
       }
     }
-    const r = await c.env.DB.prepare(`SELECT * FROM pedidos WHERE ${conds.join(' AND ')} ORDER BY criado_em DESC LIMIT 200`)
-      .bind(...args)
-      .all<Pedido>()
+    const onde = ['loja_id = ?', ...condBusca]
+    const args: unknown[] = [loja.id, ...argsBusca]
+    const ondeLista = filtro ? [...onde, `status IN (${filtro.map(() => '?').join(',')})`] : onde
+    const argsLista = filtro ? [...args, ...filtro] : args
 
-    const ver = c.req.query('ver') ?? null
-    const aba = (valor: string | null, texto: string) => ({ href: `/painel/pedidos${valor ? `?ver=${valor}` : ''}`, texto, ativo: ver === valor })
+    const [lista, porStatus] = await c.env.DB.batch<any>([
+      c.env.DB.prepare(`SELECT * FROM pedidos WHERE ${ondeLista.join(' AND ')} ORDER BY criado_em DESC LIMIT ? OFFSET ?`).bind(
+        ...argsLista,
+        POR_PAGINA,
+        (pagina - 1) * POR_PAGINA,
+      ),
+      c.env.DB.prepare(`SELECT status, COUNT(*) AS n FROM pedidos WHERE ${onde.join(' AND ')} GROUP BY status`).bind(...args),
+    ])
+    const pedidos = lista.results as Pedido[]
+    const cont = Object.fromEntries((porStatus.results as { status: string; n: number }[]).map((r) => [r.status, r.n])) as Record<string, number>
+    const soma = (st: string[]) => st.reduce((a, k) => a + (cont[k] ?? 0), 0)
+    const todas = Object.values(cont).reduce((a, n) => a + n, 0)
+    const totalDaAba = filtro ? soma(filtro) : todas
+
+    const qs = (o: Record<string, string>) => {
+      const u = new URLSearchParams(Object.entries(o).filter(([, v]) => v))
+      const t = u.toString()
+      return `/painel/pedidos${t ? `?${t}` : ''}`
+    }
+    const aba = (valor: string, texto: string, contagem: number) => ({ href: qs({ ver: valor, q: busca }), texto, ativo: ver === valor || (!filtro && !valor), contagem })
     return tela(
       c,
       {
@@ -139,25 +160,36 @@ export function rotasVendas(app: AppPainel) {
         titulo: 'Vendas',
         acoes: (
           <div class="grupo-botoes">
-            {r.results.length > 0 && (
-              <Botao href="/painel/pedidos.csv" tipo="fantasma" icone="baixar">
+            {todas > 0 && (
+              <Botao href="/painel/pedidos.csv" tipo="secundario" icone="baixar" pequeno>
                 Baixar planilha
               </Botao>
             )}
-            <Botao href="/painel/pedidos/novo" tipo="secundario" icone="mais">
+            <Botao href="/painel/pedidos/novo" icone="mais" pequeno>
               Venda manual
             </Botao>
           </div>
         ),
       },
-      <Cartao>
+      <Cartao class="cartao--tabela">
         <div class="barra-filtros">
-          <Abas rotulo="Filtrar vendas" itens={[aba(null, 'Todas'), aba('pagos', 'Pagas'), aba('pendentes', 'Aguardando pagamento')]} />
-          <Busca valor={busca} placeholder="Nº, nome ou e-mail" rotulo="Buscar venda" manter={{ ver: ver ?? undefined }} />
+          <Abas
+            rotulo="Filtrar vendas"
+            itens={[
+              aba('', 'Todas', todas),
+              aba('pagos', 'Pagas', soma(FILTROS.pagos)),
+              aba('pendentes', 'Aguardando pagamento', soma(FILTROS.pendentes)),
+              aba('cancelados', 'Canceladas e devolvidas', soma(FILTROS.cancelados)),
+            ]}
+          />
+          <Busca valor={busca} placeholder="Nº, nome ou e-mail" rotulo="Buscar venda" manter={{ ver: filtro ? ver : undefined }} />
         </div>
-        {r.results.length ? (
-          <TabelaPedidos pedidos={r.results} />
-        ) : busca || filtro ? (
+        {pedidos.length ? (
+          <>
+            <TabelaPedidos pedidos={pedidos} />
+            <Paginacao base={qs({ ver: filtro ? ver : '', q: busca })} pagina={pagina} porPagina={POR_PAGINA} total={totalDaAba} />
+          </>
+        ) : busca || filtro || pagina > 1 ? (
           <Vazio titulo="Nenhuma venda encontrada" icone="busca">
             <p>Confira o número, o nome ou o e-mail, ou veja todas as vendas.</p>
             <Botao href="/painel/pedidos" tipo="secundario">
