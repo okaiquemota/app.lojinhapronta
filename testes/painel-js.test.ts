@@ -230,3 +230,54 @@ describe('painel: vários arquivos de uma vez (mudança de plataforma)', () => {
     assert.match(r.doc.querySelector('.campo__erro')!.textContent!, /enorme\.pdf \(200 MB\)/)
   })
 })
+
+describe('busca do topo', () => {
+  function montarBusca() {
+    const dom = new JSDOM(
+      `<form class="topo__busca" method="get" action="/painel/buscar"><input type="search" name="q" role="combobox" aria-expanded="false" data-busca-global /><div class="sugestoes" id="sugestoes-busca" role="listbox" hidden></div></form>
+       <table class="tabela"><tbody><tr><td><a href="/painel/pedidos/1">#1</a></td><td>Ana</td></tr></tbody></table>`,
+      { runScripts: 'outside-only', url: 'https://app.exemplo/painel' },
+    )
+    const w = dom.window as any
+    const pedidos: string[] = []
+    w.fetch = async (url: string) => {
+      pedidos.push(url)
+      return {
+        ok: true,
+        json: async () => ({
+          itens: [
+            { grupo: 'Ir para', texto: 'Vendas', href: '/painel/pedidos' },
+            { grupo: 'Produtos', texto: 'Bingo', detalhe: 'R$ 9,90', href: '/painel/produtos/x' },
+          ],
+        }),
+      }
+    }
+    w.document.body.classList.add('corpo-painel')
+    w.eval(js)
+    return { w, doc: w.document as Document, pedidos }
+  }
+
+  it('mostra sugestões agrupadas e as setas escolhem', async () => {
+    const { w, doc, pedidos } = montarBusca()
+    const input = doc.querySelector('[data-busca-global]') as HTMLInputElement
+    input.focus()
+    await new Promise((r) => setTimeout(r, 20))
+    assert.equal(pedidos[0], '/painel/buscar.json?q=')
+    const caixa = doc.getElementById('sugestoes-busca')!
+    assert.equal(caixa.hidden, false)
+    assert.equal(input.getAttribute('aria-expanded'), 'true')
+    assert.deepEqual([...caixa.querySelectorAll('.sugestoes__grupo')].map((g) => g.textContent), ['Ir para', 'Produtos'])
+    input.dispatchEvent(new w.KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }))
+    input.dispatchEvent(new w.KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }))
+    const opcoes = caixa.querySelectorAll('[role=option]')
+    assert.equal(opcoes[1].getAttribute('aria-selected'), 'true')
+    assert.equal(input.getAttribute('aria-activedescendant'), opcoes[1].id)
+    input.dispatchEvent(new w.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+    assert.equal(caixa.hidden, true)
+  })
+
+  it('marca a linha da tabela como clicável', () => {
+    const { doc } = montarBusca()
+    assert.ok(doc.querySelector('tbody tr')!.classList.contains('linha-clicavel'))
+  })
+})

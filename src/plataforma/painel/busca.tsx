@@ -7,6 +7,7 @@ import type { AppPainel } from './comum'
 import { tela } from './comum'
 import { Cartao, Etiqueta, Vazio } from '../ui'
 import { TabelaPedidos } from './inicio'
+import { MENU } from '../layout'
 import { clientes } from './clientes'
 import { dataBR, plural, reais, termoDeBusca } from '../../lib/formato'
 import type { Pedido, Produto } from '../../tipos'
@@ -14,7 +15,74 @@ import type { Pedido, Produto } from '../../tipos'
 const MAX = 6
 
 
+/** Atalhos que a busca do topo oferece além das telas do menu. */
+const ATALHOS = [
+  { texto: 'Novo produto', href: '/painel/produtos/novo', termos: 'cadastrar criar produto pdf material' },
+  { texto: 'Venda manual', href: '/painel/pedidos/novo', termos: 'registrar venda pix whatsapp manual' },
+  { texto: 'Criar cupom', href: '/painel/descontos', termos: 'cupom desconto promocao codigo' },
+  { texto: 'Desconto no Pix', href: '/painel/descontos', termos: 'pix desconto' },
+  { texto: 'Conectar o Mercado Pago', href: '/painel/pagamentos', termos: 'mercado pago recebimento dinheiro conta' },
+  { texto: 'Domínio próprio', href: '/painel/dominio', termos: 'dominio endereco site com br' },
+  { texto: 'Trocar senha', href: '/painel/conta', termos: 'senha conta acesso' },
+  { texto: 'Baixar planilha de vendas', href: '/painel/pedidos.csv', termos: 'planilha excel exportar vendas csv' },
+  { texto: 'Baixar planilha de clientes', href: '/painel/clientes.csv', termos: 'planilha excel exportar clientes csv' },
+  { texto: 'Trazer produtos de outra plataforma', href: '/painel/importar', termos: 'importar mudar hotmart kiwify nuvemshop' },
+]
+
+/** Sem acento e em minúsculas, para "relatorio" achar "Relatórios". */
+function simples(texto: string) {
+  return texto.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+}
+
+type Sugestao = { grupo: string; texto: string; detalhe?: string; href: string }
+
+/** Telas e atalhos que batem com o que foi digitado (todos, com a busca vazia). */
+function telasQueBatem(q: string): Sugestao[] {
+  const alvo = simples(q)
+  const telas = MENU.flatMap((g) => g.itens.map((i) => ({ texto: i.texto, href: i.href, termos: g.titulo ?? '' })))
+  const todas = [...telas, ...ATALHOS]
+  // Campo vazio: o que mais se faz (criar e vender) e as telas do dia a dia.
+  if (!alvo)
+    return [
+      ...ATALHOS.slice(0, 3).map((t) => ({ grupo: 'Fazer agora', texto: t.texto, href: t.href })),
+      ...telas.slice(0, 7).map((t) => ({ grupo: 'Ir para', texto: t.texto, href: t.href })),
+    ]
+  return todas
+    .filter((t) => simples(`${t.texto} ${t.termos}`).includes(alvo))
+    .slice(0, 5)
+    .map((t) => ({ grupo: 'Ir para', texto: t.texto, href: t.href }))
+}
+
+const ROTULO_STATUS: Record<Pedido['status'], string> = { pago: 'Pago', pendente: 'Aguardando pagamento', cancelado: 'Cancelado', reembolsado: 'Reembolsado' }
+
 export function rotasBusca(app: AppPainel) {
+  // Sugestões enquanto digita, para a busca do topo (JSON; a página completa é /buscar).
+  app.get('/buscar.json', async (c) => {
+    const loja = c.get('loja')
+    const q = (c.req.query('q') ?? '').trim().slice(0, 80)
+    const itens: Sugestao[] = telasQueBatem(q)
+    if (q.length >= 2) {
+      const numero = Number(q.replace('#', ''))
+      const ehNumero = Number.isInteger(numero) && numero > 0
+      const t = termoDeBusca(q)
+      const [pedidos, produtos, achadas] = await Promise.all([
+        (ehNumero
+          ? c.env.DB.prepare('SELECT * FROM pedidos WHERE loja_id = ? AND numero = ? LIMIT 1').bind(loja.id, numero)
+          : c.env.DB.prepare('SELECT * FROM pedidos WHERE loja_id = ? AND (cliente_email LIKE ? OR cliente_nome LIKE ?) ORDER BY criado_em DESC LIMIT 4').bind(loja.id, t, t)
+        ).all<Pedido>(),
+        c.env.DB.prepare('SELECT * FROM produtos WHERE loja_id = ? AND arquivado = 0 AND nome LIKE ? ORDER BY ativo DESC, nome LIMIT 4').bind(loja.id, t).all<Produto>(),
+        ehNumero ? Promise.resolve([]) : clientes(c, q, 3),
+      ])
+      for (const p of pedidos.results)
+        itens.push({ grupo: 'Vendas', texto: `#${p.numero} · ${p.cliente_nome}`, detalhe: `${reais(p.total_centavos)} · ${ROTULO_STATUS[p.status]}`, href: `/painel/pedidos/${p.id}` })
+      for (const p of produtos.results)
+        itens.push({ grupo: 'Produtos', texto: p.nome, detalhe: `${p.preco_centavos ? reais(p.preco_centavos) : 'Grátis'}${p.ativo ? '' : ' · escondido'}`, href: `/painel/produtos/${p.id}` })
+      for (const k of achadas)
+        itens.push({ grupo: 'Clientes', texto: k.nome, detalhe: k.email, href: `/painel/pedidos?q=${encodeURIComponent(k.email)}` })
+    }
+    return c.json({ itens }, 200, { 'Cache-Control': 'private, no-store' })
+  })
+
   app.get('/buscar', async (c) => {
     const loja = c.get('loja')
     const q = (c.req.query('q') ?? '').trim().slice(0, 80)

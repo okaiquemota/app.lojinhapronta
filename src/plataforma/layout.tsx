@@ -53,7 +53,7 @@ type ItemMenu = { href: string; texto: string; icone: string; chave: string }
  * O menu em grupos curtos, do que se usa todo dia ao que se mexe uma vez.
  * O último grupo (ajustes) fica recolhido, a não ser que a tela atual esteja nele.
  */
-const MENU: { titulo?: string; recolhido?: boolean; itens: ItemMenu[] }[] = [
+export const MENU: { titulo?: string; recolhido?: boolean; itens: ItemMenu[] }[] = [
   { itens: [{ href: '/painel', texto: 'Início', icone: 'inicio', chave: 'inicio' }] },
   {
     titulo: 'Vender',
@@ -86,7 +86,19 @@ const MENU: { titulo?: string; recolhido?: boolean; itens: ItemMenu[] }[] = [
   },
 ]
 
-function MenuLateral({ ativo }: { ativo: string }) {
+/** Menu da administração da plataforma (só para quem está em ADMIN_EMAILS). */
+export const MENU_ADMIN: { titulo?: string; recolhido?: boolean; itens: ItemMenu[] }[] = [
+  {
+    titulo: 'Plataforma',
+    itens: [
+      { href: '/admin', texto: 'Visão geral', icone: 'relatorios', chave: 'admin' },
+      { href: '/admin/lojas', texto: 'Lojas', icone: 'loja', chave: 'admin-lojas' },
+    ],
+  },
+  { titulo: 'Sua loja', itens: [{ href: '/painel', texto: 'Voltar ao painel da loja', icone: 'voltar', chave: 'voltar-loja' }] },
+]
+
+function MenuLateral({ ativo, menu = MENU }: { ativo: string; menu?: typeof MENU }) {
   const link = (m: ItemMenu) => (
     <a href={m.href} aria-current={m.chave === ativo ? 'page' : undefined}>
       <Icone nome={m.icone} />
@@ -95,7 +107,7 @@ function MenuLateral({ ativo }: { ativo: string }) {
   )
   return (
     <nav class="lateral__menu" aria-label="Painel">
-      {MENU.map((g) =>
+      {menu.map((g) =>
         g.recolhido ? (
           <details class="lateral__grupo lateral__grupo--recolhe" open={g.itens.some((m) => m.chave === ativo)}>
             <summary class="lateral__titulo">
@@ -290,8 +302,8 @@ function estadoDoPlano(loja: Loja): { selo?: { texto: Child; href: string; tom: 
 }
 
 /** Onde a tela está, para o caminho no topo: a seção do menu e, dentro dela, a tela. */
-function caminho(ativo: string, titulo: string, voltar?: { href: string; texto: string }): { href?: string; texto: string }[] {
-  const item = MENU.flatMap((g) => g.itens).find((m) => m.chave === ativo)
+function caminho(ativo: string, titulo: string, voltar?: { href: string; texto: string }, menu = MENU): { href?: string; texto: string }[] {
+  const item = menu.flatMap((g) => g.itens).find((m) => m.chave === ativo)
   const secao = item ? { href: item.href, texto: item.texto } : ativo === 'conta' ? { href: '/painel/conta', texto: 'Minha conta' } : null
   if (voltar) return [{ href: voltar.href, texto: voltar.texto }, { texto: titulo }]
   if (!secao || secao.texto === titulo) return [{ texto: secao?.texto ?? titulo }]
@@ -310,14 +322,17 @@ export function Painel(
     acoes?: Child
     voltar?: { href: string; texto: string }
     busca?: string
+    /** 'admin': a administração da plataforma, com menu e busca próprios. */
+    area?: 'loja' | 'admin'
   }>,
 ) {
+  const admin = p.area === 'admin'
   const url = urlDaLoja(p.env, p.loja)
-  const plano = estadoDoPlano(p.loja)
-  const trilha = caminho(p.ativo, p.titulo, p.voltar)
+  const plano = admin ? {} : estadoDoPlano(p.loja)
+  const trilha = admin ? [{ href: '/admin', texto: 'Administração' }, ...caminho(p.ativo, p.titulo, p.voltar, MENU_ADMIN)] : caminho(p.ativo, p.titulo, p.voltar)
   const inicial = (p.loja.nome.trim()[0] || 'L').toUpperCase()
   return (
-    <Documento titulo={`${p.titulo} · ${p.loja.nome}`} classe="corpo-painel">
+    <Documento titulo={`${p.titulo} · ${admin ? 'Administração' : p.loja.nome}`} classe={admin ? 'corpo-painel corpo-admin' : 'corpo-painel'}>
       <a class="pular" href="#conteudo">
         Pular para o conteúdo
       </a>
@@ -326,22 +341,34 @@ export function Painel(
       <input type="checkbox" id="menu-aberto" class="menu-chave" aria-label="Menu do painel" aria-controls="menu-lateral" />
       <aside class="lateral" id="menu-lateral">
         <div class="lateral__topo">
-          <a class="lateral__loja" href="/painel" title={p.loja.nome}>
-            <span class="lateral__selo" aria-hidden="true">
-              {inicial}
-            </span>
-            <span class="lateral__loja-texto">
-              <span class="lateral__loja-nome">{p.loja.nome}</span>
-              <span class="lateral__loja-url">{enderecoVisivel(p.env, p.loja)}</span>
-            </span>
-          </a>
+          {admin ? (
+            <a class="lateral__loja" href="/admin" title="Administração da Lojinha Pronta">
+              <span class="lateral__selo lateral__selo--admin" aria-hidden="true">
+                <Icone nome="admin" />
+              </span>
+              <span class="lateral__loja-texto">
+                <span class="lateral__loja-nome">Administração</span>
+                <span class="lateral__loja-url">Lojinha Pronta</span>
+              </span>
+            </a>
+          ) : (
+            <a class="lateral__loja" href="/painel" title={p.loja.nome}>
+              <span class="lateral__selo" aria-hidden="true">
+                {inicial}
+              </span>
+              <span class="lateral__loja-texto">
+                <span class="lateral__loja-nome">{p.loja.nome}</span>
+                <span class="lateral__loja-url">{enderecoVisivel(p.env, p.loja)}</span>
+              </span>
+            </a>
+          )}
           <label for="menu-aberto" class="botao-icone lateral__fechar" aria-hidden="true">
             <Icone nome="fechar" />
           </label>
         </div>
-        <MenuLateral ativo={p.ativo} />
+        <MenuLateral ativo={p.ativo} menu={admin ? MENU_ADMIN : MENU} />
         <div class="lateral__rodape">
-          {ehAdmin(p.env, p.usuario.email) && (
+          {!admin && ehAdmin(p.env, p.usuario.email) && (
             <a class="lateral__admin" href="/admin" aria-current={p.ativo === 'admin' ? 'page' : undefined}>
               <Icone nome="admin" /> Administração
             </a>
@@ -381,28 +408,60 @@ export function Painel(
               ))}
             </ol>
           </nav>
+          {admin ? (
+            <form class="topo__busca" method="get" action="/admin/lojas" role="search">
+              <Icone nome="busca" />
+              <input type="search" name="q" value={p.busca ?? ''} placeholder="Buscar loja, endereço ou e-mail da dona" aria-label="Buscar loja" autocomplete="off" data-busca-global />
+              <kbd class="topo__atalho" aria-hidden="true">
+                Ctrl K
+              </kbd>
+            </form>
+          ) : (
           <form class="topo__busca" method="get" action="/painel/buscar" role="search">
-            <Icone nome="busca" />
-            <input type="search" name="q" value={p.busca ?? ''} placeholder="Buscar vendas, produtos e clientes" aria-label="Buscar no painel" autocomplete="off" data-busca-global />
-            <kbd class="topo__atalho" aria-hidden="true">
-              Ctrl K
-            </kbd>
-          </form>
+              <Icone nome="busca" />
+              <input
+                type="search"
+                name="q"
+                value={p.busca ?? ''}
+                placeholder="Buscar vendas, produtos e clientes"
+                aria-label="Buscar no painel"
+                autocomplete="off"
+                role="combobox"
+                aria-expanded="false"
+                aria-controls="sugestoes-busca"
+                aria-autocomplete="list"
+                data-busca-global
+              />
+              <div class="sugestoes" id="sugestoes-busca" role="listbox" aria-label="Sugestões" hidden></div>
+              <kbd class="topo__atalho" aria-hidden="true">
+                Ctrl K
+              </kbd>
+            </form>
+          )}
           <div class="topo__direita">
-            {plano.selo && (
+            {'selo' in plano && plano.selo && (
               <a class={`selo-plano selo-plano--${plano.selo.tom}`} href={plano.selo.href}>
                 {plano.selo.texto}
               </a>
             )}
-            <a class="botao botao--secundario botao--pequeno topo__ver" href={url} target="_blank" rel="noopener">
-              <Icone nome="externo" />
-              <span>Ver loja</span>
-              <span class="sr-only">(abre em outra aba)</span>
-            </a>
-            <BotaoAjuda env={p.env} loja={p.loja} usuario={p.usuario} />
+            {admin ? (
+              <a class="botao botao--secundario botao--pequeno topo__ver" href="/painel">
+                <Icone nome="voltar" />
+                <span>Painel da loja</span>
+              </a>
+            ) : (
+              <>
+                <a class="botao botao--secundario botao--pequeno topo__ver" href={url} target="_blank" rel="noopener">
+                  <Icone nome="externo" />
+                  <span>Ver loja</span>
+                  <span class="sr-only">(abre em outra aba)</span>
+                </a>
+                <BotaoAjuda env={p.env} loja={p.loja} usuario={p.usuario} />
+              </>
+            )}
           </div>
         </header>
-        {plano.faixa && (
+        {'faixa' in plano && plano.faixa && (
           <div class={`faixa-plano faixa-plano--${plano.faixa.tipo}`} role={plano.faixa.tipo === 'erro' ? 'alert' : undefined}>
             <span>{plano.faixa.texto}</span>
             <a href={plano.faixa.link.href}>{plano.faixa.link.texto}</a>
