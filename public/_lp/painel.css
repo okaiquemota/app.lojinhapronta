@@ -311,39 +311,66 @@
 .caixa__periodos a { padding: .1875rem .5rem; border-radius: var(--r-1); font-size: var(--t-2); font-weight: var(--peso-medio); color: var(--texto-2); text-decoration: none; }
 .caixa__periodos a[aria-current] { background: var(--superficie); color: var(--texto); box-shadow: 0 1px 2px rgb(16 36 45 / .08), 0 0 0 1px var(--borda); }
 
-.grafico { position: relative; display: grid; grid-template-columns: 3.75rem minmax(0, 1fr); gap: 0 var(--e-2); padding: var(--e-5) var(--e-5) var(--e-2); }
-.grafico__eixo { display: flex; flex-direction: column; justify-content: space-between; height: 11rem; font-size: .6875rem; color: var(--texto-3); text-align: right; font-variant-numeric: tabular-nums; transform: translateY(-.4em); }
+.caixa__antes { font-size: var(--t-2); color: var(--texto-3); }
+.caixa__controles { display: flex; flex-direction: column; align-items: flex-end; gap: var(--e-3); }
+.legenda { display: flex; gap: var(--e-4); margin: 0; padding: 0; list-style: none; font-size: var(--t-1); color: var(--texto-3); }
+.legenda li { display: flex; align-items: center; gap: .375rem; }
+.legenda li::before { content: ""; width: 1rem; border-top: 2px solid var(--marca); }
+.legenda--antes::before { border-top: 2px dashed var(--borda-forte) !important; }
+
+.grafico { display: grid; grid-template-columns: 3.75rem minmax(0, 1fr); gap: 0 var(--e-3); padding: var(--e-5) var(--e-5) var(--e-3); }
+.grafico__eixo { display: flex; flex-direction: column; justify-content: space-between; height: 12rem; font-size: .6875rem; color: var(--texto-3); text-align: right; font-variant-numeric: tabular-nums; transform: translateY(-.45em); }
 .grafico__area {
-  position: relative; height: 11rem; display: flex; align-items: flex-end; gap: var(--gap-barra, 3px);
-  background: repeating-linear-gradient(to bottom, var(--borda) 0 1px, transparent 1px 25%);
+  position: relative; height: 12rem; color: var(--marca);
+  background: linear-gradient(var(--borda), var(--borda)) 0 0 / 100% 1px no-repeat, linear-gradient(var(--borda), var(--borda)) 0 50% / 100% 1px no-repeat;
   border-bottom: 1px solid var(--borda-forte);
 }
-.grafico__dia { position: relative; flex: 1; height: 100%; display: flex; align-items: flex-end; }
-.grafico__barra { width: 100%; min-height: 0; border-radius: 2px 2px 0 0; background: var(--marca); transition: background-color var(--duracao) var(--curva); }
-.grafico__dia--vazio .grafico__barra { height: 2px !important; background: var(--borda-forte); }
-.grafico__dia--hoje .grafico__barra { background: var(--sinal); }
-.grafico__dia:hover .grafico__barra, .grafico__dia:focus-visible .grafico__barra { background: var(--marca-forte); }
-.grafico__dia--hoje:hover .grafico__barra { background: #b8341f; }
-.grafico__dica {
-  position: absolute; bottom: calc(100% + 6px); left: 50%; z-index: 2; transform: translateX(-50%);
-  display: none; padding: var(--e-1) var(--e-2); border-radius: var(--r-1); background: var(--texto); color: #fff;
-  font-size: var(--t-1); line-height: 1.35; white-space: nowrap; pointer-events: none;
+.grafico__svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.grafico__linha { fill: none; stroke: var(--marca); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.grafico__antes { fill: none; stroke: var(--borda-forte); stroke-width: 1.5; stroke-dasharray: 4 4; }
+/* Uma faixa invisível por dia: ao passar o mouse, linha-guia, ponto na curva e o resumo do dia. */
+.grafico__dias { position: absolute; inset: 0; display: flex; }
+.grafico__dia { position: relative; flex: 1; outline-offset: -2px; }
+.grafico__dia::before { content: ""; position: absolute; top: 0; bottom: 0; left: 50%; border-left: 1px solid var(--borda-forte); opacity: 0; }
+.grafico__dia::after {
+  content: ""; position: absolute; left: 50%; bottom: var(--y); width: 9px; height: 9px; margin: 0 0 -4.5px -4.5px;
+  border-radius: 50%; background: var(--superficie); box-shadow: 0 0 0 2px var(--marca); opacity: 0;
 }
-.grafico__dia:hover .grafico__dica, .grafico__dia:focus-visible .grafico__dica { display: block; }
-.grafico__dia { outline-offset: 0; }
+.grafico__dia--hoje::after { opacity: 1; background: var(--sinal); box-shadow: 0 0 0 3px var(--superficie), 0 0 0 4px var(--sinal); }
+.grafico__dia:hover::before, .grafico__dia:focus-visible::before, .grafico__dia:hover::after, .grafico__dia:focus-visible::after { opacity: 1; }
+.grafico__dica {
+  position: absolute; bottom: calc(100% + 8px); left: 50%; z-index: 3; transform: translateX(-50%);
+  display: none; gap: 2px; min-width: 9rem; padding: var(--e-2) var(--e-3); border-radius: var(--r-2);
+  background: var(--texto); color: #fff; font-size: var(--t-1); line-height: 1.35; white-space: nowrap; pointer-events: none;
+  box-shadow: var(--sombra-2);
+}
+.grafico__dica b { font-size: var(--t-2); }
+.grafico__dica-antes { color: rgb(255 255 255 / .62); }
+.grafico__dia:first-child .grafico__dica, .grafico__dia:nth-child(2) .grafico__dica { left: 0; transform: none; }
+.grafico__dia:last-child .grafico__dica, .grafico__dia:nth-last-child(2) .grafico__dica { left: auto; right: 0; transform: none; }
+.grafico__dia:hover .grafico__dica, .grafico__dia:focus-visible .grafico__dica { display: grid; }
 .grafico__datas { grid-column: 2; display: flex; justify-content: space-between; padding-top: var(--e-1); font-size: .6875rem; color: var(--texto-3); }
-.caixa__rodape { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); border-top: 1px solid var(--borda); }
-.caixa__rodape div { display: grid; gap: 2px; padding: var(--e-3) var(--e-5); box-shadow: -1px 0 0 var(--borda); }
-.caixa__rodape { margin: 0; }
-.caixa__rodape dt { font-size: var(--t-1); color: var(--texto-3); }
-.caixa__rodape dd { margin: 0; font-size: var(--t-4); font-weight: var(--peso-forte); font-variant-numeric: tabular-nums; }
+
+/* Números com o período anterior embaixo e o minigráfico (como no Stripe). */
+.metricas { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); margin: 0; border-top: 1px solid var(--borda); }
+.metrica { display: grid; grid-template-rows: auto auto auto 1fr; gap: 2px; padding: var(--e-4) var(--e-5) var(--e-3); box-shadow: -1px 0 0 var(--borda); }
+.metrica dt { font-size: var(--t-2); color: var(--texto-3); }
+.metrica dd { margin: 0; }
+.metrica dd:first-of-type { display: flex; align-items: center; flex-wrap: wrap; gap: var(--e-2); }
+.metrica strong { font-size: 1.25rem; font-weight: var(--peso-forte); letter-spacing: -.01em; font-variant-numeric: tabular-nums; }
+.metrica__antes { font-size: var(--t-1); color: var(--texto-3); }
+.metrica__mini { padding-top: var(--e-2); }
+.mini { width: 100%; height: 1.75rem; overflow: visible; }
+.mini path { fill: none; stroke: color-mix(in srgb, var(--marca) 70%, var(--superficie)); stroke-width: 1.5; stroke-linejoin: round; }
+@media (max-width: 799px) {
+  .metricas { grid-template-columns: 1fr 1fr; }
+  .metrica:nth-child(n+3) { border-top: 1px solid var(--borda); }
+}
 @media (max-width: 639px) {
-  .caixa__rodape { grid-template-columns: 1fr 1fr; }
-  .caixa__rodape div:nth-child(n+3) { border-top: 1px solid var(--borda); }
   .grafico { grid-template-columns: 1fr; padding-inline: var(--e-4); }
   .grafico__eixo { display: none; }
-  .grafico__area { --gap-barra: 1px; }
   .grafico__datas { grid-column: 1; }
+  .caixa__controles { align-items: flex-start; }
   .cartao--tabela .tabela--pedidos tr { padding-inline: var(--e-4); }
   .cartao--tabela > .barra-filtros { padding: var(--e-3); }
   .paginacao { padding-inline: var(--e-4); }
@@ -387,4 +414,51 @@
 
 @media print {
   .topo, .lateral { display: none; }
+}
+
+/* ── moldura ──────────────────────────────────────────────────────────────
+   No computador o painel vira uma moldura, como o admin novo do Shopify e o
+   Linear: menu e fundo num tom só, e a área de trabalho numa folha à parte,
+   com canto e fio, encaixada nela. É o que separa "o sistema" do "conteúdo". */
+@media (min-width: 960px) {
+  .corpo-painel { --moldura: #e6eaeb; background: var(--moldura); }
+  .corpo-painel .lateral { background: var(--moldura); border-right: 0; }
+  .corpo-painel .lateral .lateral__loja:hover, .corpo-painel .lateral__itens a:hover, .corpo-painel .lateral__admin:hover,
+  .corpo-painel .lateral .lateral__pessoa:hover, .corpo-painel summary.lateral__titulo:hover { background: rgb(16 36 45 / .06); }
+  .corpo-painel .principal {
+    margin: var(--e-2) var(--e-2) var(--e-2) var(--lateral);
+    min-height: calc(100vh - 2 * var(--e-2));
+    background: var(--fundo); border: 1px solid #d6dddf; border-radius: 12px;
+    box-shadow: 0 1px 3px rgb(16 36 45 / .05);
+  }
+  .corpo-painel .topo { top: var(--e-2); border-radius: 12px 12px 0 0; }
+  /* faixa branca acima do topo enquanto rola: tapa o conteúdo que passa por trás da borda */
+  .corpo-painel .topo::before { content: ""; position: absolute; left: -1px; right: -1px; bottom: 100%; height: var(--e-2); background: var(--moldura); }
+  .corpo-painel { --fundo: #f6f7f7; }
+}
+
+/* filtros da lista: busca e "pílulas" de filtro numa linha, como no Stripe */
+.filtros-lista { display: flex; align-items: center; flex-wrap: wrap; gap: var(--e-2); padding: var(--e-3) var(--e-5); border-bottom: 1px solid var(--borda); background: var(--fundo-linha); }
+.filtros-lista .busca-painel { flex: 0 1 18rem; }
+.filtros-lista .busca-painel input { background: var(--superficie); }
+.filtro {
+  position: relative; display: inline-flex; align-items: center; height: 2rem; padding: 0 0 0 .625rem;
+  border: 1px dashed var(--borda-forte); border-radius: var(--r-2); background: var(--superficie);
+  font-size: var(--t-2); color: var(--texto-3); cursor: pointer;
+}
+.filtro:hover { border-color: var(--texto-3); }
+.filtro span::after { content: ":"; }
+.filtro select {
+  appearance: none; height: 100%; padding: 0 1.75rem 0 .3125rem; border: 0; background: transparent; cursor: pointer;
+  font: inherit; font-weight: var(--peso-forte); color: var(--texto);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%235d6d74' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat; background-position: right .5rem center; background-size: .875rem;
+}
+.filtro select:focus { outline: none; }
+.filtro:focus-within { border-color: var(--foco); box-shadow: var(--anel); }
+.filtro--ativo { border-style: solid; border-color: color-mix(in srgb, var(--marca) 45%, var(--borda)); background: color-mix(in srgb, var(--marca) 6%, var(--superficie)); }
+.filtros-lista__limpar { margin-left: var(--e-1); font-size: var(--t-2); font-weight: var(--peso-medio); color: var(--marca); }
+@media (max-width: 639px) {
+  .filtros-lista { padding: var(--e-3); }
+  .filtros-lista .busca-painel { flex: 1 1 100%; }
 }

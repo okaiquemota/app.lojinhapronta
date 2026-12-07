@@ -1,6 +1,6 @@
 import type { AppPainel, Ctx } from './comum'
 import { tela } from './comum'
-import { Abas, Botao, Busca, Campo, Cartao, Icone, Marcador, Nota, Paginacao, Vazio, avisar, Etiqueta, paginaDaQuery } from '../ui'
+import { Abas, Botao, Campo, Cartao, Icone, Marcador, Nota, Paginacao, Vazio, avisar, Etiqueta, paginaDaQuery } from '../ui'
 import { EtiquetaStatus, TabelaPedidos } from './inicio'
 import type { Pedido, Produto } from '../../tipos'
 import { campo, centavosDeTexto, dataHoraBR, emailValido, reais, termoDeBusca } from '../../lib/formato'
@@ -9,6 +9,18 @@ import { urlDaLoja } from '../../lib/dominio'
 import { registrar } from '../../lib/registro'
 
 const METODO: Record<string, string> = { pix: 'Pix', cartao: 'Cartão', boleto: 'Boleto', gratis: 'Grátis', manual: 'Venda manual' }
+
+/** Filtro de data da lista de vendas. Os dias contam a partir da meia-noite de Brasília. */
+const meiaNoiteBR = (diasAtras: number) => {
+  const hoje = new Date(Date.now() - 3 * 3_600_000).toISOString().slice(0, 10)
+  return new Date(Date.parse(`${hoje}T03:00:00.000Z`) - diasAtras * 86_400_000).toISOString()
+}
+const PERIODOS_VENDA = [
+  { valor: 'hoje', texto: 'Hoje', desde: () => meiaNoiteBR(0) },
+  { valor: '7', texto: 'Últimos 7 dias', desde: () => meiaNoiteBR(6) },
+  { valor: '30', texto: 'Últimos 30 dias', desde: () => meiaNoiteBR(29) },
+  { valor: '90', texto: 'Últimos 90 dias', desde: () => meiaNoiteBR(89) },
+]
 
 /** O status cru do Mercado Pago, em português. */
 const STATUS_MP: Record<string, string> = {
@@ -129,6 +141,17 @@ export function rotasVendas(app: AppPainel) {
         argsBusca.push(termoDeBusca(busca), termoDeBusca(busca))
       }
     }
+    // Filtros de pagamento e período: valem para a lista e para as contagens.
+    const metodo = Object.hasOwn(METODO, c.req.query('metodo') ?? '') ? c.req.query('metodo')! : ''
+    if (metodo) {
+      condBusca.push('metodo = ?')
+      argsBusca.push(metodo)
+    }
+    const periodo = PERIODOS_VENDA.find((p) => p.valor === c.req.query('periodo'))
+    if (periodo) {
+      condBusca.push('criado_em >= ?')
+      argsBusca.push(periodo.desde())
+    }
     const onde = ['loja_id = ?', ...condBusca]
     const args: unknown[] = [loja.id, ...argsBusca]
     const ondeLista = filtro ? [...onde, `status IN (${filtro.map(() => '?').join(',')})`] : onde
@@ -153,7 +176,8 @@ export function rotasVendas(app: AppPainel) {
       const t = u.toString()
       return `/painel/pedidos${t ? `?${t}` : ''}`
     }
-    const aba = (valor: string, texto: string, contagem: number) => ({ href: qs({ ver: valor, q: busca }), texto, ativo: ver === valor || (!filtro && !valor), contagem })
+    const filtros = { q: busca, metodo, periodo: periodo?.valor ?? '' }
+    const aba = (valor: string, texto: string, contagem: number) => ({ href: qs({ ver: valor, ...filtros }), texto, ativo: ver === valor || (!filtro && !valor), contagem })
     return tela(
       c,
       {
@@ -183,14 +207,50 @@ export function rotasVendas(app: AppPainel) {
               aba('cancelados', 'Canceladas e devolvidas', soma(FILTROS.cancelados)),
             ]}
           />
-          <Busca valor={busca} placeholder="Nº, nome ou e-mail" rotulo="Buscar venda" manter={{ ver: filtro ? ver : undefined }} />
         </div>
+        <form method="get" class="filtros-lista" role="search">
+          {filtro && <input type="hidden" name="ver" value={ver} />}
+          <div class="busca-painel">
+            <Icone nome="busca" />
+            <input type="search" name="q" value={busca} placeholder="Nº, nome ou e-mail" aria-label="Buscar venda" />
+          </div>
+          <label class={`filtro${metodo ? ' filtro--ativo' : ''}`}>
+            <span>Pagamento</span>
+            <select name="metodo" data-enviar-ao-mudar>
+              <option value="">Todos</option>
+              {Object.entries(METODO).map(([v, t]) => (
+                <option value={v} selected={v === metodo}>
+                  {t}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label class={`filtro${periodo ? ' filtro--ativo' : ''}`}>
+            <span>Data</span>
+            <select name="periodo" data-enviar-ao-mudar>
+              <option value="">Qualquer data</option>
+              {PERIODOS_VENDA.map((p) => (
+                <option value={p.valor} selected={p.valor === periodo?.valor}>
+                  {p.texto}
+                </option>
+              ))}
+            </select>
+          </label>
+          {(busca || metodo || periodo) && (
+            <a class="filtros-lista__limpar" href={qs({ ver: filtro ? ver : '' })}>
+              Limpar filtros
+            </a>
+          )}
+          <noscript>
+            <button class="botao botao--secundario botao--pequeno">Filtrar</button>
+          </noscript>
+        </form>
         {pedidos.length ? (
           <>
             <TabelaPedidos pedidos={pedidos} />
-            <Paginacao base={qs({ ver: filtro ? ver : '', q: busca })} pagina={pagina} porPagina={POR_PAGINA} total={totalDaAba} />
+            <Paginacao base={qs({ ver: filtro ? ver : '', ...filtros })} pagina={pagina} porPagina={POR_PAGINA} total={totalDaAba} />
           </>
-        ) : busca || filtro || pagina > 1 ? (
+        ) : busca || filtro || metodo || periodo || pagina > 1 ? (
           <Vazio titulo="Nenhuma venda encontrada" icone="busca">
             <p>Confira o número, o nome ou o e-mail, ou veja todas as vendas.</p>
             <Botao href="/painel/pedidos" tipo="secundario">

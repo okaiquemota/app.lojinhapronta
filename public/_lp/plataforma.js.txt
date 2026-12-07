@@ -761,3 +761,8 @@ document.addEventListener('input', (e) => {
     })
   }
 }
+
+// Filtro de lista (pagamento, data): escolher já aplica, sem botão.
+for (const s of document.querySelectorAll('[data-enviar-ao-mudar]')) {
+  s.addEventListener('change', () => s.form.requestSubmit())
+}

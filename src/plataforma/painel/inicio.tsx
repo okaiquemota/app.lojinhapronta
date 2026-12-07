@@ -130,6 +130,97 @@ function Variacao({ atual, anterior }: { atual: number; anterior: number }) {
   )
 }
 
+/**
+ * Curva suave por cima dos pontos, num quadro de 1000 x 100 (o SVG estica para
+ * a largura). Cúbica monótona (Fritsch-Carlson): passa por todos os pontos e
+ * nunca inventa pico nem vale que não existe, então zero continua zero.
+ */
+function curva(valores: number[], teto: number): string {
+  const n = valores.length
+  if (!n) return ''
+  const x = valores.map((_, i) => (n === 1 ? 500 : (i / (n - 1)) * 1000))
+  const y = valores.map((v) => 100 - (Math.min(v, teto) / (teto || 1)) * 100)
+  if (n === 1) return `M0,${y[0]} L1000,${y[0]}`
+  const d = x.slice(1).map((xi, i) => (y[i + 1] - y[i]) / (xi - x[i]))
+  const m = y.map((_, i) => (i === 0 ? d[0] : i === n - 1 ? d[n - 2] : d[i - 1] * d[i] <= 0 ? 0 : (d[i - 1] + d[i]) / 2))
+  for (let i = 0; i < n - 1; i++) {
+    if (d[i] === 0) {
+      m[i] = 0
+      m[i + 1] = 0
+      continue
+    }
+    const a = m[i] / d[i]
+    const b = m[i + 1] / d[i]
+    const h = a * a + b * b
+    if (h > 9) {
+      const t = 3 / Math.sqrt(h)
+      m[i] = t * a * d[i]
+      m[i + 1] = t * b * d[i]
+    }
+  }
+  const f = (v: number) => v.toFixed(1)
+  let caminho = `M${f(x[0])},${f(y[0])}`
+  for (let i = 0; i < n - 1; i++) {
+    const h = (x[i + 1] - x[i]) / 3
+    caminho += ` C${f(x[i] + h)},${f(y[i] + m[i] * h)} ${f(x[i + 1] - h)},${f(y[i + 1] - m[i + 1] * h)} ${f(x[i + 1])},${f(y[i + 1])}`
+  }
+  return caminho
+}
+
+/** Média móvel: tira o serrilhado dia a dia do minigráfico e deixa a tendência. */
+function suavizar(valores: number[], janela: number): number[] {
+  if (janela <= 1) return valores
+  return valores.map((_, i) => {
+    const fatia = valores.slice(Math.max(0, i - janela + 1), i + 1)
+    return fatia.reduce((a, v) => a + v, 0) / fatia.length
+  })
+}
+
+/** Vendas por dia: o período atual em linha cheia com área, o anterior tracejado por trás. */
+function GraficoLinha({ atual, anterior, teto }: { atual: number[]; anterior: number[]; teto: number }) {
+  const linha = curva(atual, teto)
+  return (
+    <svg class="grafico__svg" viewBox="0 0 1000 100" preserveAspectRatio="none" aria-hidden="true">
+      <defs>
+        <linearGradient id="grafico-area" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="currentColor" stop-opacity=".16" />
+          <stop offset="1" stop-color="currentColor" stop-opacity="0" />
+        </linearGradient>
+      </defs>
+      <path class="grafico__antes" d={curva(anterior, teto)} vector-effect="non-scaling-stroke" />
+      <path class="grafico__preenche" d={`${linha} L1000,100 L0,100 Z`} fill="url(#grafico-area)" />
+      <path class="grafico__linha" d={linha} vector-effect="non-scaling-stroke" />
+    </svg>
+  )
+}
+
+/** Minigráfico de tendência, sem eixo: só a forma da curva no período. */
+function Mini({ valores }: { valores: number[] }) {
+  const lisos = suavizar(valores, Math.max(1, Math.round(valores.length / 6)))
+  const teto = Math.max(...lisos, 0) || 1
+  return (
+    <svg class="mini" viewBox="0 0 1000 100" preserveAspectRatio="none" aria-hidden="true">
+      <path d={curva(lisos, teto * 1.1)} vector-effect="non-scaling-stroke" />
+    </svg>
+  )
+}
+
+function Metrica(p: { rotulo: string; valor: string; atual: number; anterior: number; antes: string; serie: number[] }) {
+  return (
+    <div class="metrica">
+      <dt>{p.rotulo}</dt>
+      <dd>
+        <strong>{p.valor}</strong>
+        <Variacao atual={p.atual} anterior={p.anterior} />
+      </dd>
+      <dd class="metrica__antes">{p.antes}</dd>
+      <dd class="metrica__mini">
+        <Mini valores={p.serie} />
+      </dd>
+    </div>
+  )
+}
+
 const PERIODOS = [7, 30, 90] as const
 
 export function rotasInicio(app: AppPainel) {
@@ -143,16 +234,24 @@ export function rotasInicio(app: AppPainel) {
     const desde = new Date(hoje0 - (periodo - 1) * DIA).toISOString()
     const antes = new Date(hoje0 - (2 * periodo - 1) * DIA).toISOString()
 
-    const [porDia, anterior, pendentes, ultimos, ativos, totalProdutos, mp, testou, top] = await Promise.all([
+    const [pagosDia, criadosDia, clientesPer, pendentes, ultimos, ativos, totalProdutos, mp, testou, top] = await Promise.all([
+      // Os dois períodos de uma vez: o atual e o anterior, de mesmo tamanho, para comparar.
       env.DB.prepare(
         `SELECT date(pago_em, '-3 hours') AS dia, COUNT(*) AS n, COALESCE(SUM(total_centavos),0) AS soma
            FROM pedidos WHERE loja_id = ? AND status = 'pago' AND pago_em >= ? GROUP BY dia`,
       )
-        .bind(loja.id, desde)
+        .bind(loja.id, antes)
         .all<{ dia: string; n: number; soma: number }>(),
-      env.DB.prepare(`SELECT COUNT(*) AS n, COALESCE(SUM(total_centavos),0) AS soma FROM pedidos WHERE loja_id = ? AND status = 'pago' AND pago_em >= ? AND pago_em < ?`)
-        .bind(loja.id, antes, desde)
-        .first<{ n: number; soma: number }>(),
+      env.DB.prepare(`SELECT date(criado_em, '-3 hours') AS dia, COUNT(*) AS n FROM pedidos WHERE loja_id = ? AND criado_em >= ? GROUP BY dia`)
+        .bind(loja.id, antes)
+        .all<{ dia: string; n: number }>(),
+      env.DB.prepare(
+        `SELECT COUNT(DISTINCT CASE WHEN pago_em >= ? THEN cliente_email END) AS atual,
+                COUNT(DISTINCT CASE WHEN pago_em < ? THEN cliente_email END) AS anterior
+           FROM pedidos WHERE loja_id = ? AND status = 'pago' AND pago_em >= ?`,
+      )
+        .bind(desde, desde, loja.id, antes)
+        .first<{ atual: number; anterior: number }>(),
       env.DB.prepare(`SELECT COUNT(*) AS n FROM pedidos WHERE loja_id = ? AND status = 'pendente' AND criado_em > ?`)
         .bind(loja.id, new Date(agoraMs - 3 * DIA).toISOString())
         .first<{ n: number }>(),
@@ -174,16 +273,29 @@ export function rotasInicio(app: AppPainel) {
         .all<{ nome: string; n: number }>(),
     ])
 
-    // Um ponto por dia do período, com zero onde não houve venda.
-    const mapa = new Map(porDia.results.map((d) => [d.dia, d]))
-    const dias = Array.from({ length: periodo }, (_, i) => {
-      const dia = diaBR(hoje0 - (periodo - 1 - i) * DIA + DIA / 2)
-      const d = mapa.get(dia)
-      return { dia, n: d?.n ?? 0, soma: d?.soma ?? 0 }
+    // Um ponto por dia, com zero onde não houve venda. `deslocar` = períodos para trás.
+    const pagosMapa = new Map(pagosDia.results.map((d) => [d.dia, d]))
+    const criadosMapa = new Map(criadosDia.results.map((d) => [d.dia, d.n]))
+    const serie = (deslocar: number) =>
+      Array.from({ length: periodo }, (_, i) => {
+        const dia = diaBR(hoje0 - (periodo - 1 - i + deslocar * periodo) * DIA + DIA / 2)
+        const d = pagosMapa.get(dia)
+        return { dia, n: d?.n ?? 0, soma: d?.soma ?? 0, criados: criadosMapa.get(dia) ?? 0 }
+      })
+    const dias = serie(0)
+    const diasAntes = serie(1)
+    const somar = (xs: { soma: number; n: number; criados: number }[]) => ({
+      soma: xs.reduce((a, d) => a + d.soma, 0),
+      n: xs.reduce((a, d) => a + d.n, 0),
+      criados: xs.reduce((a, d) => a + d.criados, 0),
     })
-    const total = dias.reduce((a, d) => a + d.soma, 0)
-    const pagos = dias.reduce((a, d) => a + d.n, 0)
-    const teto = tetoDoEixo(Math.max(...dias.map((d) => d.soma)))
+    const atual = somar(dias)
+    const antesT = somar(diasAntes)
+    const total = atual.soma
+    const pagos = atual.n
+    const medio = (t: { soma: number; n: number }) => (t.n ? Math.round(t.soma / t.n) : 0)
+    const taxa = (t: { n: number; criados: number }) => (t.criados ? Math.round((t.n / t.criados) * 100) : 0)
+    const teto = tetoDoEixo(Math.max(...dias.map((d) => d.soma), ...diasAntes.map((d) => d.soma)))
     const hojeDia = diaBR(agoraMs)
 
     const url = urlDaLoja(env, loja)
@@ -246,40 +358,54 @@ export function rotasInicio(app: AppPainel) {
           <section class="cartao caixa" aria-labelledby="caixa-titulo">
             <div class="caixa__topo">
               <div class="caixa__total">
-                <p id="caixa-titulo">Vendas pagas nos últimos {periodo} dias</p>
+                <p id="caixa-titulo">Vendas pagas</p>
                 <div class="caixa__valor">
                   <strong>{reais(total)}</strong>
-                  <Variacao atual={total} anterior={anterior?.soma ?? 0} />
+                  <Variacao atual={total} anterior={antesT.soma} />
                 </div>
+                <p class="caixa__antes">{reais(antesT.soma)} nos {periodo} dias anteriores</p>
               </div>
-              <nav class="caixa__periodos" aria-label="Período">
-                {PERIODOS.map((p) => (
-                  <a href={p === 30 ? '/painel' : `/painel?periodo=${p}`} aria-current={p === periodo ? 'true' : undefined}>
-                    {p} dias
-                  </a>
-                ))}
-              </nav>
+              <div class="caixa__controles">
+                <ul class="legenda" aria-hidden="true">
+                  <li class="legenda--atual">Últimos {periodo} dias</li>
+                  <li class="legenda--antes">Período anterior</li>
+                </ul>
+                <nav class="caixa__periodos" aria-label="Período">
+                  {PERIODOS.map((p) => (
+                    <a href={p === 30 ? '/painel' : `/painel?periodo=${p}`} aria-current={p === periodo ? 'true' : undefined}>
+                      {p} dias
+                    </a>
+                  ))}
+                </nav>
+              </div>
             </div>
-            <div class="grafico" role="img" aria-label={`Vendas por dia nos últimos ${periodo} dias. Total ${reais(total)}.`}>
+            <div class="grafico" role="img" aria-label={`Vendas por dia nos últimos ${periodo} dias: ${reais(total)}, contra ${reais(antesT.soma)} no período anterior.`}>
               <div class="grafico__eixo" aria-hidden="true">
                 <span>{reaisCurto(teto)}</span>
-                <span>{reaisCurto((teto * 3) / 4)}</span>
                 <span>{reaisCurto(teto / 2)}</span>
-                <span>{reaisCurto(teto / 4)}</span>
                 <span>R$ 0</span>
               </div>
-              <div class="grafico__area" style={periodo === 90 ? '--gap-barra:1px' : undefined}>
-                {dias.map((d) => (
-                  <div
-                    class={`grafico__dia${d.soma ? '' : ' grafico__dia--vazio'}${d.dia === hojeDia ? ' grafico__dia--hoje' : ''}`}
-                    tabindex={periodo <= 30 ? 0 : undefined}
-                  >
-                    <span class="grafico__barra" style={`height:${((d.soma / teto) * 100).toFixed(2)}%`} />
-                    <span class="grafico__dica">
-                      {d.dia === hojeDia ? 'Hoje' : diaCurto(d.dia)}: {reais(d.soma)} · {plural(d.n, 'pedido', 'pedidos')}
-                    </span>
-                  </div>
-                ))}
+              <div class="grafico__area">
+                <GraficoLinha atual={dias.map((d) => d.soma)} anterior={diasAntes.map((d) => d.soma)} teto={teto} />
+                <div class="grafico__dias">
+                  {dias.map((d, i) => (
+                    <div
+                      class={`grafico__dia${d.dia === hojeDia ? ' grafico__dia--hoje' : ''}`}
+                      style={`--y:${((d.soma / teto) * 100).toFixed(2)}%`}
+                      tabindex={periodo <= 30 ? 0 : undefined}
+                    >
+                      <span class="grafico__dica">
+                        <b>{d.dia === hojeDia ? 'Hoje' : diaCurto(d.dia)}</b>
+                        <span>
+                          {reais(d.soma)} · {plural(d.n, 'pedido', 'pedidos')}
+                        </span>
+                        <span class="grafico__dica-antes">
+                          {diaCurto(diasAntes[i].dia)}: {reais(diasAntes[i].soma)}
+                        </span>
+                      </span>
+                    </div>
+                  ))}
+                </div>
               </div>
               <div class="grafico__datas" aria-hidden="true">
                 <span>{diaCurto(dias[0].dia)}</span>
@@ -287,25 +413,25 @@ export function rotasInicio(app: AppPainel) {
                 <span>Hoje</span>
               </div>
             </div>
-            <dl class="caixa__rodape">
-              <div>
-                <dt>Pedidos pagos</dt>
-                <dd>{pagos}</dd>
-              </div>
-              <div>
-                <dt>Valor médio</dt>
-                <dd>{reais(pagos ? Math.round(total / pagos) : 0)}</dd>
-              </div>
-              <div>
-                <dt>Aguardando pagamento</dt>
-                <dd>{pendentes?.n ?? 0}</dd>
-              </div>
-              <div>
-                <dt>Produtos à venda</dt>
-                <dd>
-                  {ativos} <span class="texto-suave">de {totalProdutos?.n ?? 0}</span>
-                </dd>
-              </div>
+            <dl class="metricas">
+              <Metrica rotulo="Pedidos pagos" valor={String(pagos)} atual={pagos} anterior={antesT.n} antes={`${antesT.n} antes`} serie={dias.map((d) => d.n)} />
+              <Metrica rotulo="Valor médio" valor={reais(medio(atual))} atual={medio(atual)} anterior={medio(antesT)} antes={`${reais(medio(antesT))} antes`} serie={dias.map((d) => (d.n ? d.soma / d.n : 0))} />
+              <Metrica
+                rotulo="Viraram pagamento"
+                valor={`${taxa(atual)}%`}
+                atual={taxa(atual)}
+                anterior={taxa(antesT)}
+                antes={`${taxa(antesT)}% antes`}
+                serie={dias.map((d) => (d.criados ? d.n / d.criados : 0))}
+              />
+              <Metrica
+                rotulo="Clientes"
+                valor={String(clientesPer?.atual ?? 0)}
+                atual={clientesPer?.atual ?? 0}
+                anterior={clientesPer?.anterior ?? 0}
+                antes={`${clientesPer?.anterior ?? 0} antes`}
+                serie={dias.map((d) => d.n)}
+              />
             </dl>
           </section>
 
