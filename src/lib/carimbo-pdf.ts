@@ -14,6 +14,7 @@
  * quebrada, compressão que não conhecemos, demora) faz o download sair com o
  * arquivo original, sem carimbo. Nunca quebra a entrega.
  */
+import { registrar } from './registro'
 
 // ── leitura por pedaços ─────────────────────────────────────────────────────
 
@@ -783,7 +784,7 @@ export async function carimbarPdf(
       }),
     ])
   } catch (e) {
-    console.error('[carimbo] servindo sem carimbo:', e instanceof Error ? e.message : e)
+    registrar('erro', 'carimbo', { contexto: 'servindo sem carimbo', erro: e })
     return null
   } finally {
     if (relogio) clearTimeout(relogio)

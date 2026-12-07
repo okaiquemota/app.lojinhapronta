@@ -14,6 +14,8 @@
 import tokensCss from '../public/_lp/tokens.css'
 import plataformaCss from '../public/_lp/plataforma.css'
 import plataformaJs from '../public/_lp/plataforma.js.txt'
+// Visual do painel da lojista (só vale dentro de .corpo-painel), depois de plataforma.css.
+import painelCss from '../public/_lp/painel.css'
 import lojaCss from '../public/_lp/loja.css'
 import lojaJs from '../public/_lp/loja.js.txt'
 import favicon from '../public/_lp/favicon.svg'
@@ -50,7 +52,7 @@ const ARQ_FONTES: Record<string, { corpo: ArrayBuffer; familia: string; pesos: s
 
 const FONTES: Record<string, { corpo: string | ArrayBuffer; tipo: string }> = {
   ...Object.fromEntries(Object.entries(ARQ_FONTES).map(([nome, f]) => [nome, { corpo: f.corpo, tipo: WOFF2 }])),
-  'plataforma.css': { corpo: `${fontesCss()}\n${tokensCss}\n${plataformaCss}`, tipo: CSS },
+  'plataforma.css': { corpo: `${fontesCss()}\n${tokensCss}\n${plataformaCss}\n${painelCss}`, tipo: CSS },
   'plataforma.js': { corpo: plataformaJs, tipo: JS },
   'loja.css': { corpo: `${tokensCss}\n${lojaCss}`, tipo: CSS },
   'loja.js': { corpo: lojaJs, tipo: JS },

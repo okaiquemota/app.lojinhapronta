@@ -318,12 +318,13 @@ export function Etiqueta(p: PropsWithChildren<{ cor?: 'verde' | 'amarelo' | 'ver
 }
 
 /** Abas de filtro. A atual é anunciada ao leitor de tela. */
-export function Abas({ itens, rotulo }: { itens: { href: string; texto: string; ativo: boolean }[]; rotulo: string }) {
+export function Abas({ itens, rotulo }: { itens: { href: string; texto: string; ativo: boolean; contagem?: number }[]; rotulo: string }) {
   return (
     <nav class="abas" aria-label={rotulo}>
       {itens.map((i) => (
         <a href={i.href} aria-current={i.ativo ? 'page' : undefined}>
           {i.texto}
+          {i.contagem !== undefined && <span class="contagem">{i.contagem.toLocaleString('pt-BR')}</span>}
         </a>
       ))}
     </nav>
@@ -404,4 +405,39 @@ export function Vazio(p: PropsWithChildren<{ titulo: string; icone?: string }>) 
       {p.children}
     </div>
   )
+}
+
+/**
+ * Rodapé de lista longa: "1 a 50 de 213" e os botões de página. `base` é o
+ * endereço da lista com os filtros atuais; a página entra como ?pagina=N.
+ */
+export function Paginacao({ base, pagina, porPagina, total }: { base: string; pagina: number; porPagina: number; total: number }) {
+  if (total <= porPagina && pagina === 1) {
+    return <div class="paginacao">{total.toLocaleString('pt-BR')} {total === 1 ? 'resultado' : 'resultados'}</div>
+  }
+  const ultima = Math.max(1, Math.ceil(total / porPagina))
+  const de = total ? (pagina - 1) * porPagina + 1 : 0
+  const ate = Math.min(total, pagina * porPagina)
+  const link = (n: number) => `${base}${base.includes('?') ? '&' : '?'}pagina=${n}`
+  return (
+    <nav class="paginacao" aria-label="Páginas">
+      <span>
+        {de.toLocaleString('pt-BR')} a {ate.toLocaleString('pt-BR')} de {total.toLocaleString('pt-BR')}
+      </span>
+      <span class="paginacao__botoes">
+        <a class="botao botao--secundario botao--pequeno" href={pagina > 1 ? link(pagina - 1) : undefined} aria-disabled={pagina <= 1 ? 'true' : undefined} rel="prev">
+          <Icone nome="voltar" /> Anterior
+        </a>
+        <a class="botao botao--secundario botao--pequeno" href={pagina < ultima ? link(pagina + 1) : undefined} aria-disabled={pagina >= ultima ? 'true' : undefined} rel="next">
+          Próxima <Icone nome="seguir" />
+        </a>
+      </span>
+    </nav>
+  )
+}
+
+/** Página pedida na lista (?pagina=N), sempre um inteiro de 1 a 10.000. */
+export function paginaDaQuery(valor: string | undefined): number {
+  const n = Number(valor)
+  return Number.isInteger(n) && n >= 1 && n <= 10_000 ? n : 1
 }

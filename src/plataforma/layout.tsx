@@ -179,10 +179,9 @@ function BotaoAjuda({ env, loja, usuario }: { env: Env; loja: Loja; usuario: Usu
   const primeiroNome = usuario.nome.trim().split(/\s+/)[0]
   return (
     <details class="ajuda" data-ajuda data-contexto={contexto} data-zap={EMPRESA.whatsappLink}>
-      <summary class="ajuda__botao" title="Ajuda">
-        <Icone nome="conversa" />
-        <Icone nome="fechar" />
-        <span class="sr-only">Ajuda</span>
+      <summary class="ajuda__botao" title="Ajuda e suporte">
+        <Icone nome="ajuda" />
+        <span class="ajuda__rotulo">Ajuda</span>
       </summary>
       <div class="ajuda__painel" role="dialog" aria-label="Conversa com o suporte">
         <div class="ajuda__topo">
@@ -225,60 +224,98 @@ function BotaoAjuda({ env, loja, usuario }: { env: Env; loja: Loja; usuario: Usu
   )
 }
 
-/** Faixa no topo do painel com o estado do teste / assinatura. */
-function FaixaPlano({ loja }: { loja: Loja }) {
+/**
+ * Estado do teste e da assinatura. O que é rotina (teste correndo, plano em dia)
+ * vira um selo discreto no topo; o que pede ação (cartão recusado, loja fora do
+ * ar) vira faixa de largura inteira, acima do conteúdo.
+ */
+function estadoDoPlano(loja: Loja): { selo?: { texto: Child; href: string; tom: 'neutro' | 'teste' }; faixa?: { tipo: 'alerta' | 'erro'; texto: Child; link: { href: string; texto: string } } } {
   const s = situacaoDaAssinatura(loja)
-  const faixa = (tipo: 'info' | 'alerta' | 'erro', texto: Child, link: { href: string; texto: string }) => (
-    <div class={`faixa-plano faixa-plano--${tipo}`} role={tipo === 'erro' ? 'alert' : undefined}>
-      <span>{texto}</span>
-      <a href={link.href}>{link.texto}</a>
-    </div>
-  )
   if (s.tipo === 'assinante' && s.atrasada) {
-    return faixa(
-      'erro',
-      <>
-        <strong>O pagamento da mensalidade falhou.</strong> Atualize o cartão para a loja não sair do ar.
-      </>,
-      { href: '/painel/plano/cartao', texto: 'Atualizar cartão' },
-    )
+    return {
+      faixa: {
+        tipo: 'erro',
+        texto: (
+          <>
+            <strong>O pagamento da mensalidade falhou.</strong> Atualize o cartão para a loja não sair do ar.
+          </>
+        ),
+        link: { href: '/painel/plano/cartao', texto: 'Atualizar cartão' },
+      },
+    }
   }
-  if (s.tipo === 'assinante') return null
+  if (s.tipo === 'assinante') {
+    const nome = loja.plano_id ? loja.plano_id.charAt(0).toUpperCase() + loja.plano_id.slice(1) : 'Assinante'
+    return { selo: { texto: <>Plano {nome}</>, href: '/painel/plano', tom: 'neutro' } }
+  }
   if (s.tipo === 'teste') {
     const d = diasAte(s.ate)
-    return faixa(
-      'info',
-      <>
-        Teste grátis: <strong>{d <= 1 ? 'termina hoje' : `faltam ${plural(d, 'dia', 'dias')}`}</strong>. Assine para a loja continuar no ar.
-      </>,
-      { href: '/painel/plano', texto: 'Escolher plano' },
-    )
+    return {
+      selo: {
+        texto: <>Teste grátis: {d <= 1 ? 'termina hoje' : `${plural(d, 'dia', 'dias')}`}</>,
+        href: '/painel/plano',
+        tom: 'teste',
+      },
+    }
   }
   if (s.tipo === 'cancelada') {
-    return faixa('alerta', <>Assinatura cancelada. A loja sai do ar em {plural(diasAte(s.ate), 'dia', 'dias')}.</>, { href: '/painel/plano', texto: 'Reativar' })
+    return {
+      faixa: { tipo: 'alerta', texto: <>Assinatura cancelada. A loja sai do ar em {plural(diasAte(s.ate), 'dia', 'dias')}.</>, link: { href: '/painel/plano', texto: 'Reativar' } },
+    }
   }
   if (loja.assinatura_status === 'past_due') {
-    return faixa(
-      'erro',
-      <>
-        <strong>Sua loja está fora do ar.</strong> A mensalidade está atrasada há mais de 14 dias. Assim que o cartão passar, ela volta.
-      </>,
-      { href: '/painel/plano/cartao', texto: 'Atualizar cartão' },
-    )
+    return {
+      faixa: {
+        tipo: 'erro',
+        texto: (
+          <>
+            <strong>Sua loja está fora do ar.</strong> A mensalidade está atrasada há mais de 14 dias. Assim que o cartão passar, ela volta.
+          </>
+        ),
+        link: { href: '/painel/plano/cartao', texto: 'Atualizar cartão' },
+      },
+    }
   }
-  return faixa(
-    'erro',
-    <>
-      <strong>Sua loja está fora do ar.</strong> {loja.assinatura_id ? 'A assinatura terminou' : 'O teste grátis acabou'}: assine um plano para voltar a vender.
-    </>,
-    { href: '/painel/plano', texto: 'Assinar agora' },
-  )
+  return {
+    faixa: {
+      tipo: 'erro',
+      texto: (
+        <>
+          <strong>Sua loja está fora do ar.</strong> {loja.assinatura_id ? 'A assinatura terminou' : 'O teste grátis acabou'}: assine um plano para voltar a vender.
+        </>
+      ),
+      link: { href: '/painel/plano', texto: 'Assinar agora' },
+    },
+  }
+}
+
+/** Onde a tela está, para o caminho no topo: a seção do menu e, dentro dela, a tela. */
+function caminho(ativo: string, titulo: string, voltar?: { href: string; texto: string }): { href?: string; texto: string }[] {
+  const item = MENU.flatMap((g) => g.itens).find((m) => m.chave === ativo)
+  const secao = item ? { href: item.href, texto: item.texto } : ativo === 'conta' ? { href: '/painel/conta', texto: 'Minha conta' } : null
+  if (voltar) return [{ href: voltar.href, texto: voltar.texto }, { texto: titulo }]
+  if (!secao || secao.texto === titulo) return [{ texto: secao?.texto ?? titulo }]
+  return [secao, { texto: titulo }]
 }
 
 export function Painel(
-  p: PropsWithChildren<{ env: Env; usuario: Usuario; loja: Loja; ativo: string; titulo: string; aviso?: Aviso | null; acoes?: Child; voltar?: { href: string; texto: string } }>,
+  p: PropsWithChildren<{
+    env: Env
+    usuario: Usuario
+    loja: Loja
+    ativo: string
+    titulo: string
+    subtitulo?: Child
+    aviso?: Aviso | null
+    acoes?: Child
+    voltar?: { href: string; texto: string }
+    busca?: string
+  }>,
 ) {
   const url = urlDaLoja(p.env, p.loja)
+  const plano = estadoDoPlano(p.loja)
+  const trilha = caminho(p.ativo, p.titulo, p.voltar)
+  const inicial = (p.loja.nome.trim()[0] || 'L').toUpperCase()
   return (
     <Documento titulo={`${p.titulo} · ${p.loja.nome}`} classe="corpo-painel">
       <a class="pular" href="#conteudo">
@@ -289,19 +326,19 @@ export function Painel(
       <input type="checkbox" id="menu-aberto" class="menu-chave" aria-label="Menu do painel" aria-controls="menu-lateral" />
       <aside class="lateral" id="menu-lateral">
         <div class="lateral__topo">
-          <Marca href="/painel" />
+          <a class="lateral__loja" href="/painel" title={p.loja.nome}>
+            <span class="lateral__selo" aria-hidden="true">
+              {inicial}
+            </span>
+            <span class="lateral__loja-texto">
+              <span class="lateral__loja-nome">{p.loja.nome}</span>
+              <span class="lateral__loja-url">{enderecoVisivel(p.env, p.loja)}</span>
+            </span>
+          </a>
           <label for="menu-aberto" class="botao-icone lateral__fechar" aria-hidden="true">
             <Icone nome="fechar" />
           </label>
         </div>
-        <a class="lateral__loja" href={url} target="_blank" rel="noopener">
-          <span class="lateral__loja-nome">{p.loja.nome}</span>
-          <span class="lateral__loja-url">
-            <span>{enderecoVisivel(p.env, p.loja)}</span>
-            <Icone nome="externo" />
-            <span class="sr-only">(abre em outra aba)</span>
-          </span>
-        </a>
         <MenuLateral ativo={p.ativo} />
         <div class="lateral__rodape">
           {ehAdmin(p.env, p.usuario.email) && (
@@ -315,8 +352,8 @@ export function Painel(
                 {(p.usuario.nome.trim()[0] || '?').toUpperCase()}
               </span>
               <span class="lateral__pessoa-texto">
-                <b>{p.usuario.nome.trim().split(/\s+/)[0]}</b>
-                <small>Minha conta</small>
+                <b>{p.usuario.nome.trim()}</b>
+                <small>{p.usuario.email}</small>
               </span>
             </a>
             <form method="post" action="/sair">
@@ -326,20 +363,51 @@ export function Painel(
               </button>
             </form>
           </div>
+          <Marca href="/painel" />
         </div>
       </aside>
       <label for="menu-aberto" class="veu" aria-hidden="true"></label>
       <div class="principal">
-        <div class="barra-celular">
-          <label for="menu-aberto" class="botao-icone barra-celular__menu" aria-hidden="true">
+        <header class="topo">
+          <label for="menu-aberto" class="botao-icone topo__menu" aria-hidden="true">
             <Icone nome="menu" />
           </label>
-          <Marca href="/painel" />
-          <a class="botao-icone" href={url} target="_blank" rel="noopener" aria-label="Ver a loja (abre em outra aba)">
-            <Icone nome="externo" />
-          </a>
-        </div>
-        <FaixaPlano loja={p.loja} />
+          <nav class="trilha" aria-label="Você está em">
+            <ol>
+              {trilha.map((t, i) => (
+                <li>
+                  {t.href && i < trilha.length - 1 ? <a href={t.href}>{t.texto}</a> : <span aria-current={i === trilha.length - 1 ? 'page' : undefined}>{t.texto}</span>}
+                </li>
+              ))}
+            </ol>
+          </nav>
+          <form class="topo__busca" method="get" action="/painel/buscar" role="search">
+            <Icone nome="busca" />
+            <input type="search" name="q" value={p.busca ?? ''} placeholder="Buscar vendas, produtos e clientes" aria-label="Buscar no painel" autocomplete="off" data-busca-global />
+            <kbd class="topo__atalho" aria-hidden="true">
+              Ctrl K
+            </kbd>
+          </form>
+          <div class="topo__direita">
+            {plano.selo && (
+              <a class={`selo-plano selo-plano--${plano.selo.tom}`} href={plano.selo.href}>
+                {plano.selo.texto}
+              </a>
+            )}
+            <a class="botao botao--secundario botao--pequeno topo__ver" href={url} target="_blank" rel="noopener">
+              <Icone nome="externo" />
+              <span>Ver loja</span>
+              <span class="sr-only">(abre em outra aba)</span>
+            </a>
+            <BotaoAjuda env={p.env} loja={p.loja} usuario={p.usuario} />
+          </div>
+        </header>
+        {plano.faixa && (
+          <div class={`faixa-plano faixa-plano--${plano.faixa.tipo}`} role={plano.faixa.tipo === 'erro' ? 'alert' : undefined}>
+            <span>{plano.faixa.texto}</span>
+            <a href={plano.faixa.link.href}>{plano.faixa.link.texto}</a>
+          </div>
+        )}
         <main class="conteudo" id="conteudo" tabindex={-1}>
           <header class="cabecalho-pagina">
             <div class="cabecalho-pagina__titulo">
@@ -350,6 +418,7 @@ export function Painel(
                 </a>
               )}
               <h1>{p.titulo}</h1>
+              {p.subtitulo && <p class="cabecalho-pagina__sub">{p.subtitulo}</p>}
             </div>
             {p.acoes && <div class="cabecalho-pagina__acoes">{p.acoes}</div>}
           </header>
@@ -357,7 +426,6 @@ export function Painel(
           {p.children}
         </main>
       </div>
-      <BotaoAjuda env={p.env} loja={p.loja} usuario={p.usuario} />
     </Documento>
   )
 }
@@ -395,10 +463,15 @@ export function TelaCentral(p: PropsWithChildren<{ titulo: string; subtitulo?: C
 }
 
 /** Página de erro da plataforma (404, 500), com saída para algum lugar. */
-export function PaginaErro({ titulo, texto }: { titulo: string; texto: string }) {
+export function PaginaErro({ titulo, texto, codigo }: { titulo: string; texto: string; codigo?: string }) {
   return (
     <TelaCentral titulo={titulo}>
       <p class="central__texto">{texto}</p>
+      {codigo && (
+        <p class="central__texto">
+          Se falar com o suporte, informe o código <code>{codigo}</code>.
+        </p>
+      )}
       <div class="pilha-botoes">
         <a class="botao botao--principal botao--largo" href="/painel">
           Ir para o painel

@@ -13,6 +13,7 @@ import { enviarEmail, escaparHtml, moldeEmail } from './email'
 import { agora, reais } from './formato'
 import { itensDoPedido, sincronizarPedido } from './pedidos'
 import { cabecalhosDescadastro, janelaDosLembretes, lembreteDaVez, linkDescadastro } from './recuperacao'
+import { registrar } from './registro'
 
 const NAO_DESCADASTRADO = `NOT EXISTS (SELECT 1 FROM descadastros d WHERE d.loja_id = p.loja_id AND d.email = p.cliente_email)`
 
@@ -58,7 +59,7 @@ export async function lembrarPagamentos(env: Env): Promise<number> {
       if (!loja) continue
       if (await enviarLembrete(env, loja, atual, vez)) enviados++
     } catch (e) {
-      console.error(`[lembrete] pedido ${p.id}:`, e)
+      registrar('erro', 'lembrete', { contexto: `pedido ${p.id}`, erro: e })
     }
   }
   return enviados
@@ -137,7 +138,7 @@ export async function pedirAvaliacoes(env: Env): Promise<number> {
       })
       if (ok) enviados++
     } catch (e) {
-      console.error(`[avaliação] pedido ${p.id}:`, e)
+      registrar('erro', 'avaliacao', { contexto: `pedido ${p.id}`, erro: e })
     }
   }
   return enviados

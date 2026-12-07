@@ -14,7 +14,7 @@ import { urlEstatico } from '../estaticos'
 import { Contato, Privacidade, Reembolso, Termos } from './legal'
 import { TextoRico, resumir } from '../lib/texto'
 import { lojaPorDominio, lojaPorSlug, situacao, urlImagem } from '../lib/lojas'
-import { campo, dataBR, dataHoraBR, emailValido, linkWhatsapp, lista, reais, tamanhoArquivo } from '../lib/formato'
+import { campo, dataBR, dataHoraBR, emailValido, linkWhatsapp, lista, reais, tamanhoArquivo, termoDeBusca } from '../lib/formato'
 import { contaConectada } from '../lib/conta-mp'
 import { ErroVenda, contaDoCarrinho, criarPedido, descontosDoPedido, itensDoPedido, pedidoPorToken, sincronizarPedido } from '../lib/pedidos'
 import { codigoDeCupom, nomeDaPromocao, type Calculo } from '../lib/descontos'
@@ -29,6 +29,7 @@ import { carimbarPdf, emSequencia } from '../lib/carimbo-pdf'
 import { mediaTexto, nomePublico } from '../lib/avaliacoes'
 import { carrinhoPorToken, descadastrar, guardarCarrinho } from '../lib/recuperacao'
 import { contarPorIp, excedeuPorIp } from '../lib/protecao'
+import { registrar } from '../lib/registro'
 
 type C = Context<{ Bindings: Env; Variables: VarsLoja }>
 const app = new Hono<{ Bindings: Env; Variables: VarsLoja }>()
@@ -397,7 +398,7 @@ async function listar(c: C, o: { categoria?: Categoria; q?: string }) {
   }
   if (o.q) {
     conds.push('(nome LIKE ? OR resumo LIKE ? OR descricao LIKE ?)')
-    const t = `%${o.q.replace(/[%_]/g, '')}%`
+    const t = termoDeBusca(o.q)
     args.push(t, t, t)
   }
   const ordem = c.req.query('ordem')
@@ -1194,7 +1195,7 @@ app.post('/finalizar', async (c) => {
     return c.redirect(destino)
   } catch (e) {
     if (e instanceof ErroVenda) return refazer(e.message)
-    console.error('[finalizar]', e)
+    registrar('erro', 'finalizar', { erro: e })
     return refazer('Não conseguimos abrir o pagamento agora. Tente de novo em instantes.')
   }
 })
@@ -1215,7 +1216,7 @@ app.get('/pedido/:token', async (c) => {
       try {
         pedido = await sincronizarPedido(c.env, pedido, pid)
       } catch (e) {
-        console.error('[pedido] sincronizar', e)
+        registrar('erro', 'pedido', { contexto: 'sincronizar', erro: e })
       }
     }
   }
@@ -1399,7 +1400,7 @@ app.get('/pedido/:token/situacao', async (c) => {
       try {
         pedido = await sincronizarPedido(c.env, pedido)
       } catch (e) {
-        console.error('[pedido] situacao', e)
+        registrar('erro', 'pedido', { contexto: 'situacao', erro: e })
       }
     }
   }
@@ -1757,7 +1758,7 @@ app.notFound(async (c) => {
       const para = await destinoAntigo(c.env, loja.id, new URL(c.req.url))
       if (para) return c.redirect(`${c.get('base')}${para}`, 301)
     } catch (e) {
-      console.error('[redirecionamento]', (e as Error).message)
+      registrar('erro', 'redirecionamento', { erro: e })
     }
   }
   return naoEncontrado(c as C)

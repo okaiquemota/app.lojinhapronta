@@ -18,6 +18,7 @@ import {
 } from '../../lib/assinaturas'
 import { stripeLigado } from '../../lib/stripe'
 import type { Loja } from '../../tipos'
+import { registrar } from '../../lib/registro'
 
 /** Pedido inválido da própria lojista (não é falha do Stripe). */
 class ErroDeEscolha extends Error {}
@@ -147,7 +148,7 @@ export function rotasRecebimento(app: AppPainel) {
       })
       avisar(c, `Mercado Pago conectado (${conta}). Sua loja já pode vender!`)
     } catch (e) {
-      console.error('[oauth mp]', e)
+      registrar('erro', 'oauth_mp', { erro: e })
       avisar(c, 'O Mercado Pago não confirmou a conexão. Tente de novo.', 'erro')
     }
     return c.redirect('/painel/pagamentos')
@@ -200,7 +201,7 @@ export function rotasRecebimento(app: AppPainel) {
         l = (await c.env.DB.prepare('SELECT * FROM lojas WHERE id = ?').bind(l.id).first<Loja>()) ?? l
         c.set('loja', l)
       } catch (e) {
-        console.error('[plano] conferir no Stripe', e)
+        registrar('erro', 'plano', { contexto: 'conferir no Stripe', erro: e })
       }
     }
     const lista = await listarPlanos(c.env)
@@ -301,7 +302,7 @@ export function rotasRecebimento(app: AppPainel) {
     try {
       return c.redirect(await iniciarAssinatura(c.env, c.get('loja'), p, c.get('usuario').email, c.env.APP_URL))
     } catch (e) {
-      console.error('[assinar]', e)
+      registrar('erro', 'assinar', { erro: e })
       avisar(c, 'Não consegui abrir o pagamento agora. Tente de novo em instantes.', 'erro')
       return c.redirect('/painel/plano')
     }
@@ -314,7 +315,7 @@ export function rotasRecebimento(app: AppPainel) {
       } catch (e) {
         if (e instanceof ErroDeEscolha) avisar(c, e.message, 'erro')
         else {
-          console.error(`[${caminho}]`, e)
+          registrar('erro', 'plano_acao', { caminho, erro: e })
           avisar(c, erro, 'erro')
         }
       }
@@ -354,7 +355,7 @@ export function rotasRecebimento(app: AppPainel) {
       const url = await portalDeCobranca(c.env, c.get('loja'), c.env.APP_URL)
       if (url) return c.redirect(url)
     } catch (e) {
-      console.error('[portal]', e)
+      registrar('erro', 'portal', { erro: e })
     }
     avisar(c, 'Não consegui abrir a página de cobrança agora. Tente de novo.', 'erro')
     return c.redirect('/painel/plano')

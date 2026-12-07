@@ -15,6 +15,7 @@ import { abrirSessao, fecharSessao, limparTentativas, registrarTentativa, tentat
 import { contarPorIp, excedeuPorIp, gastarTempoDeSenha, passouNoTurnstile, problemaNaSenha, turnstileLigado } from '../lib/protecao'
 import { enviarEmail, moldeEmail } from '../lib/email'
 import { Privacidade, Termos } from './legal'
+import { registrar } from '../lib/registro'
 
 const app = new Hono<{ Bindings: Env }>()
 
@@ -290,7 +291,7 @@ app.post('/cadastro', async (c) => {
     ])
   } catch (e) {
     // Corrida: alguém pegou o mesmo e-mail ou endereço no mesmo segundo.
-    console.error('[cadastro]', e)
+    registrar('erro', 'cadastro', { erro: e })
     const erro: Record<string, string> = slugAutomatico ? { loja: 'Não deu para criar agora. Tente de novo.' } : { slug: 'Esse endereço acabou de ser usado. Tente outro.' }
     return c.html(<FormCadastro env={c.env} d={d} erros={erro} />, 409)
   }
