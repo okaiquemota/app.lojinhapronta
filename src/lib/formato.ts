@@ -168,3 +168,12 @@ export function ultimosMeses(n: number, agoraMs = Date.now()): string[] {
   }
   return out
 }
+
+/**
+ * Texto digitado numa busca, pronto para `LIKE ?`: sem os curingas do SQL
+ * (% e _), que a pessoa não quis dizer, e envolto em % para achar no meio.
+ * Toda busca do painel e da vitrine passa por aqui.
+ */
+export function termoDeBusca(texto: string): string {
+  return `%${texto.replace(/[%_\\]/g, '')}%`
+}

@@ -16,6 +16,7 @@ import { contaDaLoja } from './lib/conta-mp'
 import { sincronizarPedido } from './lib/pedidos'
 import { tratarAvisoStripe } from './lib/assinaturas'
 import { assinaturaDoAvisoValida } from './lib/stripe'
+import { registrar as registrarLog } from './lib/registro'
 
 const app = new Hono<{ Bindings: Env }>()
 
@@ -57,7 +58,7 @@ app.post('/mercadopago', async (c) => {
       // Mercado Pago com o token da loja e encher a tabela de avisos. Loja de
       // verdade não recebe 60 avisos por minuto.
       if (lojaId && (await avisosRecentes(env, `loja:${lojaId}`)) >= LIMITE_AVISOS_POR_MINUTO) {
-        console.warn(`[webhook] loja ${lojaId}: avisos demais, ignorando`)
+        registrarLog('aviso', 'webhook', { contexto: `loja ${lojaId}: avisos demais, ignorando` })
         return
       }
       if (lojaId && id && tipo === 'payment' && /^\d{1,20}$/.test(id)) {
@@ -77,7 +78,7 @@ app.post('/mercadopago', async (c) => {
       }
     } catch (e) {
       resultado = `erro: ${(e as Error).message}`
-      console.error('[webhook]', e)
+      registrarLog('erro', 'webhook', { erro: e })
     }
     await registrar(env, lojaId ? `loja:${lojaId}` : 'plataforma', tipo, id, texto, resultado)
   })()
@@ -102,7 +103,7 @@ app.post('/stripe', async (c) => {
         resultado = await tratarAvisoStripe(env, evento)
       } catch (e) {
         resultado = `erro: ${(e as Error).message}`
-        console.error('[webhook stripe]', e)
+        registrarLog('erro', 'webhook_stripe', { erro: e })
       }
       await registrar(env, 'stripe', evento.type ?? null, evento.data?.object?.id ?? null, corpo, resultado)
     })(),

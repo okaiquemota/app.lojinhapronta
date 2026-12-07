@@ -5,7 +5,7 @@
 import type { AppPainel, Ctx } from './comum'
 import { tela } from './comum'
 import { Botao, Busca, Cartao, Vazio } from '../ui'
-import { dataBR, dataHoraBR, plural, planilhaCsv, reais, reaisCsv, slugificar } from '../../lib/formato'
+import { dataBR, dataHoraBR, plural, planilhaCsv, reais, reaisCsv, slugificar, termoDeBusca } from '../../lib/formato'
 import type { Pedido } from '../../tipos'
 
 type Cliente = { email: string; nome: string; compras: number; gasto: number; primeira: string; ultima: string }
@@ -15,7 +15,7 @@ export async function clientes(c: Ctx, q: string, limite: number): Promise<Clien
   let filtro = ''
   if (q) {
     filtro = 'AND (cliente_email LIKE ? OR cliente_nome LIKE ?)'
-    const t = `%${q.replace(/[%_]/g, '')}%`
+    const t = termoDeBusca(q)
     args.push(t, t)
   }
   // No SQLite, a coluna solta ao lado de MAX() vem da mesma linha: o nome é o da compra mais recente.

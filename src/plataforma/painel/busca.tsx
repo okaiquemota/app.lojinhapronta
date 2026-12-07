@@ -8,15 +8,11 @@ import { tela } from './comum'
 import { Cartao, Etiqueta, Vazio } from '../ui'
 import { TabelaPedidos } from './inicio'
 import { clientes } from './clientes'
-import { dataBR, plural, reais } from '../../lib/formato'
+import { dataBR, plural, reais, termoDeBusca } from '../../lib/formato'
 import type { Pedido, Produto } from '../../tipos'
 
 const MAX = 6
 
-/** Termo da busca pronto para LIKE: sem curinga digitado pela lojista. */
-function termoLike(q: string): string {
-  return `%${q.replace(/[%_\\]/g, '')}%`
-}
 
 export function rotasBusca(app: AppPainel) {
   app.get('/buscar', async (c) => {
@@ -26,7 +22,7 @@ export function rotasBusca(app: AppPainel) {
 
     const numero = Number(q.replace('#', ''))
     const ehNumero = Number.isInteger(numero) && numero > 0
-    const t = termoLike(q)
+    const t = termoDeBusca(q)
     const [pedidos, produtos, achadas] = await Promise.all([
       (ehNumero
         ? c.env.DB.prepare('SELECT * FROM pedidos WHERE loja_id = ? AND numero = ? LIMIT 1').bind(loja.id, numero)

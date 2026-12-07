@@ -29,9 +29,11 @@ import { usarCloudflareDeTeste } from './lib/cloudflare'
 import { revisarDominios } from './lib/dominio-proprio'
 import { cabecalhosPlataforma } from './lib/cabecalhos'
 import { PaginaErro } from './plataforma/layout'
+import { etapa, registrar, registroDeRequisicao, type VarsRegistro } from './lib/registro'
 
-const plataforma = new Hono<{ Bindings: Env }>()
+const plataforma = new Hono<{ Bindings: Env; Variables: VarsRegistro }>()
 
+plataforma.use('*', registroDeRequisicao)
 plataforma.use('*', cabecalhosPlataforma)
 
 // Formulário enviado de outro site não age em nome de quem está logado.
@@ -51,12 +53,13 @@ plataforma.notFound((c) =>
   c.html(<PaginaErro titulo="Página não encontrada" texto="O endereço pode ter mudado ou o item foi excluído." />, 404),
 )
 plataforma.onError((e, c) => {
-  console.error('[plataforma]', e)
-  return c.html(<PaginaErro titulo="Algo deu errado" texto="O erro foi do nosso lado. Tente de novo em instantes." />, 500)
+  const codigo = c.get('codigo')
+  registrar('erro', 'erro_plataforma', { codigo, metodo: c.req.method, caminho: new URL(c.req.url).pathname, erro: e })
+  return c.html(<PaginaErro titulo="Algo deu errado" texto="O erro foi do nosso lado. Tente de novo em instantes." codigo={codigo} />, 500)
 })
 
 vitrine.onError((e, c) => {
-  console.error('[vitrine]', e)
+  registrar('erro', 'erro_vitrine', { metodo: c.req.method, caminho: new URL(c.req.url).pathname, loja: c.req.header('x-lp-slug') ?? c.req.header('x-lp-dominio'), erro: e })
   return c.text('Algo deu errado do nosso lado. Tente de novo em instantes.', 500)
 })
 
@@ -125,31 +128,37 @@ export default {
     usarCloudflareDeTeste(env.CF_API_TESTE)
     ctx.waitUntil(
       (async () => {
-        const pedidos = await reconciliarPendentes(env)
-        const lembretes = (await lembrarPagamentos(env)) + (await lembrarCarrinhos(env))
-        // Pedido de avaliação às 13h UTC (10h em Brasília): e-mail de manhã, não de madrugada.
+        // Cada tarefa roda isolada (etapa): uma que falha não impede as outras.
+        const inicio = Date.now()
         const hora = new Date(evento.scheduledTime).getUTCHours()
-        const avaliacoes = hora === 13 ? await pedirAvaliacoes(env) : 0
-        if (avaliacoes) console.log(`[cron] pedidos de avaliação=${avaliacoes}`)
-        if (hora !== 6) {
-          console.log(`[cron] pedidos pagos achados=${pedidos} lembretes=${lembretes}`)
-          return
+        const r: Record<string, unknown> = { hora }
+        r.pedidos_pagos_achados = await etapa('reconciliar_pendentes', () => reconciliarPendentes(env))
+        r.lembretes_pagamento = await etapa('lembrar_pagamentos', () => lembrarPagamentos(env))
+        r.lembretes_carrinho = await etapa('lembrar_carrinhos', () => lembrarCarrinhos(env))
+        // Pedido de avaliação às 13h UTC (10h em Brasília): e-mail de manhã, não de madrugada.
+        if (hora === 13) r.pedidos_de_avaliacao = await etapa('pedir_avaliacoes', () => pedirAvaliacoes(env))
+        if (hora === 6) {
+          const agora = new Date().toISOString()
+          r.faxina = await etapa('faxina', async () => {
+            await env.DB.batch([
+              env.DB.prepare('DELETE FROM sessoes WHERE expira_em < ?').bind(agora),
+              env.DB.prepare('DELETE FROM redefinicoes_senha WHERE expira_em < ?').bind(agora),
+              env.DB.prepare('DELETE FROM tentativas_login WHERE criado_em < ?').bind(new Date(Date.now() - 86_400_000).toISOString()),
+              env.DB.prepare('DELETE FROM avisos_mp WHERE criado_em < ?').bind(new Date(Date.now() - 90 * 86_400_000).toISOString()),
+              // Carrinho que não virou compra: o e-mail não fica guardado para sempre.
+              env.DB.prepare('DELETE FROM carrinhos_abandonados WHERE pedido_id IS NULL AND atualizado_em < ?').bind(new Date(Date.now() - 90 * 86_400_000).toISOString()),
+            ])
+            return 'ok'
+          })
+          r.tokens_renovados = await etapa('renovar_tokens_mp', () => renovarTokensVencendo(env))
+          r.assinaturas_conferidas = await etapa('reconciliar_assinaturas', () => reconciliarAssinaturas(env))
+          const dominios = await etapa('revisar_dominios', () => revisarDominios(env))
+          r.dominios_ativados = dominios?.ativados ?? null
+          r.dominios_removidos = dominios?.removidos ?? null
         }
-        const agora = new Date().toISOString()
-        await env.DB.batch([
-          env.DB.prepare('DELETE FROM sessoes WHERE expira_em < ?').bind(agora),
-          env.DB.prepare('DELETE FROM redefinicoes_senha WHERE expira_em < ?').bind(agora),
-          env.DB.prepare('DELETE FROM tentativas_login WHERE criado_em < ?').bind(new Date(Date.now() - 86_400_000).toISOString()),
-          env.DB.prepare('DELETE FROM avisos_mp WHERE criado_em < ?').bind(new Date(Date.now() - 90 * 86_400_000).toISOString()),
-          // Carrinho que não virou compra: o e-mail não fica guardado para sempre.
-          env.DB.prepare('DELETE FROM carrinhos_abandonados WHERE pedido_id IS NULL AND atualizado_em < ?').bind(new Date(Date.now() - 90 * 86_400_000).toISOString()),
-        ])
-        const tokens = await renovarTokensVencendo(env)
-        const assinaturas = await reconciliarAssinaturas(env)
-        const dominios = await revisarDominios(env)
-        console.log(
-          `[cron] tokens renovados=${tokens} pedidos pagos achados=${pedidos} lembretes=${lembretes} assinaturas conferidas=${assinaturas} dominios ativados=${dominios.ativados} removidos=${dominios.removidos}`,
-        )
+        // null = a etapa falhou (o erro já foi registrado em cron_falhou).
+        const falhas = Object.entries(r).filter(([, v]) => v === null).map(([k]) => k)
+        registrar(falhas.length ? 'aviso' : 'info', 'cron', { ...r, falhas: falhas.length ? falhas : undefined, ms: Date.now() - inicio })
       })(),
     )
   },

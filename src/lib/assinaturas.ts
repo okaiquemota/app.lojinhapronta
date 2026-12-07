@@ -20,6 +20,7 @@ import {
   urlPortal,
   type AssinaturaStripe,
 } from './stripe'
+import { registrar } from './registro'
 
 /** Status do Stripe em que a loja fica no ar. past_due: o Stripe ainda está tentando cobrar. */
 export const STATUS_EM_DIA = ['active', 'trialing', 'past_due']
@@ -163,7 +164,7 @@ export async function reconciliarAssinaturas(env: Env): Promise<number> {
       await sincronizarAssinatura(env, l.assinatura_id)
       n++
     } catch (e) {
-      console.error(`[cron] assinatura ${l.assinatura_id}:`, e)
+      registrar('erro', 'assinatura_conferir', { contexto: `assinatura ${l.assinatura_id}`, erro: e })
     }
   }
   return n

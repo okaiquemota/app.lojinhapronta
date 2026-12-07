@@ -17,6 +17,7 @@ import { enviarEmail, escaparHtml, moldeEmail } from './email'
 import { agora, reais } from './formato'
 import { situacao } from './lojas'
 import { gerarId, gerarToken } from './seguranca'
+import { registrar } from './registro'
 
 export const HORA = 3_600_000
 
@@ -179,7 +180,7 @@ export async function lembrarCarrinhos(env: Env): Promise<number> {
       if (!prods.results.length) continue
       if (await enviarLembreteDeCarrinho(env, loja, ca, prods.results, vez)) enviados++
     } catch (e) {
-      console.error(`[carrinho] ${ca.id}:`, e)
+      registrar('erro', 'carrinho', { contexto: `${ca.id}`, erro: e })
     }
   }
   return enviados

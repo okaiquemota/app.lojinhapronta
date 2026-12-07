@@ -17,6 +17,7 @@ import { gerarId, gerarToken } from './seguranca'
 import { ofertaDoCarrinho } from './oferta'
 import { fecharCarrinhos } from './recuperacao'
 import { calcularDescontos, codigoDeCupom, type Calculo, type Cupom, type LinhaDesconto, type Promocao } from './descontos'
+import { registrar } from './registro'
 
 export class ErroVenda extends Error {}
 
@@ -429,7 +430,7 @@ export async function reconciliarPendentes(env: Env): Promise<number> {
       const novo = await sincronizarPedido(env, p)
       if (novo.status === 'pago') pagos++
     } catch (e) {
-      console.error(`[cron] pedido ${p.id}:`, e)
+      registrar('erro', 'pedido_reconciliar', { contexto: `pedido ${p.id}`, erro: e })
     }
   }
   return pagos

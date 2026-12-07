@@ -1,4 +1,5 @@
 import type { Env } from '../tipos'
+import { registrar } from './registro'
 
 /**
  * E-mail transacional pelo Resend. Sem RESEND_API_KEY, nada é enviado e a
@@ -32,11 +33,11 @@ export async function enviarEmail(
   } catch (e) {
     // Rede fora ou Resend lento: quem chamou trata como "não saiu" (o painel
     // mostra "não enviado" e a lojista pode reenviar ou copiar o link).
-    console.error('[email] sem resposta', e)
+    registrar('erro', 'email', { contexto: 'sem resposta', erro: e })
     return false
   }
   if (!r.ok) {
-    console.error(`[email] falhou ${r.status}: ${(await r.text()).slice(0, 300)}`)
+    registrar('erro', 'email', { contexto: `falhou ${r.status}: ${(await r.text()).slice(0, 300)}` })
     return false
   }
   return true

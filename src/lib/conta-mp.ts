@@ -6,6 +6,7 @@ import type { Env } from '../tipos'
 import { agora } from './formato'
 import { quemSou, renovarToken } from './mercadopago'
 import { cifrar, decifrar } from './seguranca'
+import { registrar } from './registro'
 
 type LinhaMP = {
   loja_id: string
@@ -38,7 +39,7 @@ export async function contaDaLoja(env: Env, lojaId: string): Promise<ContaMP | n
     try {
       token = await renovar(env, r)
     } catch (e) {
-      console.error(`[mp] não renovou o token da loja ${lojaId}:`, e)
+      registrar('erro', 'mp', { contexto: `não renovou o token da loja ${lojaId}`, erro: e })
     }
   }
   return { token, viaOauth: !!r.via_oauth, mpUserId: r.mp_user_id, conta: r.conta }
@@ -68,7 +69,7 @@ export async function renovarTokensVencendo(env: Env): Promise<number> {
       await renovar(env, linha)
       n++
     } catch (e) {
-      console.error(`[cron] token da loja ${linha.loja_id} não renovou:`, e)
+      registrar('erro', 'mp_token_renovar', { contexto: `token da loja ${linha.loja_id} não renovou`, erro: e })
     }
   }
   return n

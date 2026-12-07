@@ -3,7 +3,7 @@ import { tela } from './comum'
 import { AreaTexto, BarraAcoes, Botao, Busca, Campo, CampoArquivo, Cartao, Etiqueta, Icone, Marcador, Nota, Selecao, Vazio, avisar } from '../ui'
 import type { Aviso } from '../ui'
 import type { ArquivoExtra, Categoria, Produto } from '../../tipos'
-import { agora, campo, centavosDeTexto, centavosParaCampo, lista, plural, reais, slugificar, tamanhoArquivo } from '../../lib/formato'
+import { agora, campo, centavosDeTexto, centavosParaCampo, lista, plural, reais, slugificar, tamanhoArquivo, termoDeBusca } from '../../lib/formato'
 import { gerarId } from '../../lib/seguranca'
 import { apagar, arquivoDaLoja, copiarDaLoja, arquivoEnviado, enviarArquivoDireto, guardarArquivo, guardarImagem } from '../../lib/arquivos'
 import type { Limite } from '../../lib/arquivos'
@@ -637,7 +637,7 @@ export function rotasProdutos(app: AppPainel) {
     const loja = c.get('loja')
     const r = q
       ? await c.env.DB.prepare('SELECT * FROM produtos WHERE loja_id = ? AND nome LIKE ? ORDER BY arquivado, criado_em DESC LIMIT 200')
-          .bind(loja.id, `%${q.replace(/[%_]/g, '')}%`)
+          .bind(loja.id, termoDeBusca(q))
           .all<Produto>()
       : await c.env.DB.prepare('SELECT * FROM produtos WHERE loja_id = ? ORDER BY arquivado, criado_em DESC LIMIT 500').bind(loja.id).all<Produto>()
     const categorias = await categoriasDa(c)

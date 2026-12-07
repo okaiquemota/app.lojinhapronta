@@ -9,6 +9,7 @@ import type { Env, Loja } from '../tipos'
 import { agora } from './formato'
 import { apagarHostname, consultarHostname, criarHostname, hostnameAtivo, motivoPendente } from './cloudflare'
 import { podeTerDominio } from './lojas'
+import { registrar } from './registro'
 
 export class ErroDominio extends Error {}
 
@@ -73,7 +74,7 @@ export async function revisarDominios(env: Env): Promise<{ ativados: number; rem
         if ((await conferirDominio(env, loja)).ativo) ativados++
       }
     } catch (e) {
-      console.error('[dominio]', loja.id, (e as Error).message)
+      registrar('erro', 'dominio', { detalhe: loja.id, erro: e })
     }
   }
   return { ativados, removidos }

@@ -463,10 +463,15 @@ export function TelaCentral(p: PropsWithChildren<{ titulo: string; subtitulo?: C
 }
 
 /** Página de erro da plataforma (404, 500), com saída para algum lugar. */
-export function PaginaErro({ titulo, texto }: { titulo: string; texto: string }) {
+export function PaginaErro({ titulo, texto, codigo }: { titulo: string; texto: string; codigo?: string }) {
   return (
     <TelaCentral titulo={titulo}>
       <p class="central__texto">{texto}</p>
+      {codigo && (
+        <p class="central__texto">
+          Se falar com o suporte, informe o código <code>{codigo}</code>.
+        </p>
+      )}
       <div class="pilha-botoes">
         <a class="botao botao--principal botao--largo" href="/painel">
           Ir para o painel

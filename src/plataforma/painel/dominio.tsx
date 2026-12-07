@@ -7,6 +7,7 @@ import { cloudflarePronta } from '../../lib/cloudflare'
 import { ErroDominio, cadastrarDominio, conferirDominio, removerDominio } from '../../lib/dominio-proprio'
 import { podeTerDominio } from '../../lib/lojas'
 import type { Loja } from '../../tipos'
+import { registrar } from '../../lib/registro'
 
 function raizDe(dominio: string): string {
   if (ehRaizDoDominio(dominio)) return dominio
@@ -129,7 +130,7 @@ export function rotasDominio(app: AppPainel) {
             : { tipo: 'erro', texto: `Conferido às ${conferidoAs}: o registro ainda não apareceu. Se você acabou de criar, espere um pouco e confira de novo. Se já passou um dia, veja se o nome e o destino estão exatamente como abaixo.` }
         }
       } catch (e) {
-        console.error('[dominio] conferir', l.id, (e as Error).message)
+        registrar('erro', 'dominio', { contexto: 'conferir', detalhe: l.id, erro: e })
         if (pediuConferir) aviso = { tipo: 'erro', texto: 'Não conseguimos conferir agora. Tente de novo em instantes.' }
       }
     } else if (pediuConferir && l.dominio_status === 'ativo') {
@@ -227,7 +228,7 @@ export function rotasDominio(app: AppPainel) {
     } catch (e) {
       if (e instanceof ErroDominio) avisar(c, e.message, 'erro')
       else {
-        console.error('[dominio] cadastrar', l.id, n.dominio, (e as Error).message)
+        registrar('erro', 'dominio', { contexto: 'cadastrar', detalhe: [l.id, n.dominio], erro: e })
         avisar(c, 'Não conseguimos cadastrar esse domínio agora. Confira se ele está escrito certo e tente de novo em instantes.', 'erro')
       }
     }
@@ -245,7 +246,7 @@ export function rotasDominio(app: AppPainel) {
       await removerDominio(c.env, l)
       avisar(c, 'Domínio desligado. A loja voltou a abrir no endereço da Lojinha Pronta.')
     } catch (e) {
-      console.error('[dominio] remover', l.id, (e as Error).message)
+      registrar('erro', 'dominio', { contexto: 'remover', detalhe: l.id, erro: e })
       avisar(c, 'Não conseguimos desligar o domínio agora. Tente de novo em instantes.', 'erro')
     }
     return c.redirect('/painel/dominio')

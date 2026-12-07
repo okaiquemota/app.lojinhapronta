@@ -3,9 +3,10 @@ import { tela } from './comum'
 import { Abas, Botao, Busca, Campo, Cartao, Icone, Marcador, Nota, Paginacao, Vazio, avisar, Etiqueta, paginaDaQuery } from '../ui'
 import { EtiquetaStatus, TabelaPedidos } from './inicio'
 import type { Pedido, Produto } from '../../tipos'
-import { campo, centavosDeTexto, dataHoraBR, emailValido, reais } from '../../lib/formato'
+import { campo, centavosDeTexto, dataHoraBR, emailValido, reais, termoDeBusca } from '../../lib/formato'
 import { ErroVenda, criarVendaManual, descontosDoPedido, enviarEmailsDoPedido, itensDoPedido, sincronizarPedido } from '../../lib/pedidos'
 import { urlDaLoja } from '../../lib/dominio'
+import { registrar } from '../../lib/registro'
 
 const METODO: Record<string, string> = { pix: 'Pix', cartao: 'Cartão', boleto: 'Boleto', gratis: 'Grátis', manual: 'Venda manual' }
 
@@ -125,7 +126,7 @@ export function rotasVendas(app: AppPainel) {
         argsBusca.push(n)
       } else {
         condBusca.push('(cliente_email LIKE ? OR cliente_nome LIKE ?)')
-        argsBusca.push(`%${busca}%`, `%${busca}%`)
+        argsBusca.push(termoDeBusca(busca), termoDeBusca(busca))
       }
     }
     const onde = ['loja_id = ?', ...condBusca]
@@ -328,7 +329,7 @@ export function rotasVendas(app: AppPainel) {
       const novo = await sincronizarPedido(c.env, p)
       avisar(c, novo.status === 'pago' ? 'Pagamento confirmado! O arquivo foi liberado.' : 'O Mercado Pago ainda não confirmou este pagamento.', novo.status === 'pago' ? 'ok' : 'erro')
     } catch (e) {
-      console.error('[verificar]', e)
+      registrar('erro', 'verificar', { erro: e })
       avisar(c, 'Não consegui falar com o Mercado Pago agora. Tente de novo em instantes.', 'erro')
     }
     return c.redirect(`/painel/pedidos/${p.id}`)

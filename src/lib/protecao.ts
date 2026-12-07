@@ -12,6 +12,7 @@ import type { Context } from 'hono'
 import type { Env } from '../tipos'
 import { conferirSenha } from './seguranca'
 import { registrarTentativa, tentativasRecentes } from './sessao'
+import { registrar } from './registro'
 
 type C = Context<any>
 
@@ -48,7 +49,7 @@ export async function passouNoTurnstile(c: C, token: unknown): Promise<boolean> 
   } catch (e) {
     // Se o Cloudflare não responder, não tranca a porta de todo mundo: os
     // limites por IP e por e-mail continuam valendo.
-    console.error('[turnstile]', e)
+    registrar('erro', 'turnstile', { erro: e })
     return true
   }
 }
