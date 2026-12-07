@@ -558,3 +558,31 @@
   .so-celular { display: block; margin-top: .25rem; }
   .numeros--comparar .numero strong { flex-wrap: wrap; row-gap: 2px; font-size: 1.375rem; }
 }
+
+/* busca do topo: sugestões enquanto digita */
+.sugestoes {
+  position: absolute; top: calc(100% + 6px); left: 0; right: 0; z-index: 60;
+  max-height: min(26rem, 70vh); overflow-y: auto; padding: var(--e-1) 0;
+  background: var(--superficie); border: 1px solid var(--borda); border-radius: var(--r-3, 8px);
+  box-shadow: 0 12px 32px rgb(16 36 45 / .14), 0 2px 6px rgb(16 36 45 / .06);
+}
+.sugestoes[hidden] { display: none; }
+.sugestoes__grupo { margin: 0; padding: var(--e-2) var(--e-3) var(--e-1); font-size: var(--t-1); color: var(--texto-3); }
+.sugestoes [role=option] { display: flex; align-items: baseline; justify-content: space-between; gap: var(--e-3); margin: 0 var(--e-1); padding: .4375rem var(--e-2); border-radius: var(--r-1); color: var(--texto); text-decoration: none; font-size: var(--t-3, .875rem); }
+.sugestoes [role=option] span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sugestoes [role=option] small { flex: none; color: var(--texto-3); font-size: var(--t-2); }
+.sugestoes [role=option][aria-selected=true] { background: var(--fundo-2); }
+.sugestoes__tudo { display: block; width: calc(100% - var(--e-2)); margin: var(--e-1) var(--e-1) 0; padding: .5rem var(--e-2); border: 0; border-top: 1px solid var(--borda); border-radius: 0 0 var(--r-1) var(--r-1); background: none; text-align: left; font: inherit; font-size: var(--t-2); color: var(--marca); cursor: pointer; }
+.sugestoes__tudo:hover { background: var(--fundo-2); }
+.topo__busca input[aria-expanded=true] ~ .topo__atalho { display: none; }
+
+/* linha de tabela inteira leva ao item */
+.corpo-painel .linha-clicavel { cursor: pointer; }
+
+/* o topo fixo não cobre o campo que o navegador rola para mostrar */
+html:has(.corpo-painel) { scroll-padding-top: calc(var(--topo, 3.25rem) + 1.5rem); }
+
+/* pedido no celular: situação e cliente (com os botões) antes dos itens */
+@media (max-width: 959px) {
+  .corpo-painel .grade-pedido > div:last-child { order: -1; }
+}

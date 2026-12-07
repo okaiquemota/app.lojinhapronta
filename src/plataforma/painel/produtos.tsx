@@ -822,7 +822,7 @@ export function rotasProdutos(app: AppPainel) {
         <Formulario v={r.v} categorias={await categoriasDa(c)} ofertaveis={await ofertaveisDa(c, null)} erros={r.erros} limite={await limiteDeArquivo(c.env, c.get('loja'))} />,
       )
     }
-    avisar(c, r.aviso, r.aviso.includes('escondido') ? 'erro' : 'ok')
+    avisar(c, r.aviso, r.aviso.includes('escondido') ? 'alerta' : 'ok')
     return c.redirect(`/painel/produtos/${r.id}`)
   })
 
@@ -869,7 +869,7 @@ export function rotasProdutos(app: AppPainel) {
         </>,
       )
     }
-    avisar(c, r.aviso, r.aviso.includes('escondido') ? 'erro' : 'ok')
+    avisar(c, r.aviso, r.aviso.includes('escondido') ? 'alerta' : 'ok')
     return c.redirect(`/painel/produtos/${p.id}`)
   })
 

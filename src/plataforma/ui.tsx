@@ -9,7 +9,7 @@ import { mbTexto } from '../lib/limites'
 
 // ── aviso que sobrevive a um redirect ("Produto salvo.") ───────────────────
 
-export type Aviso = { tipo: 'ok' | 'erro'; texto: string }
+export type Aviso = { tipo: 'ok' | 'erro' | 'alerta'; texto: string }
 
 export function avisar(c: Context<any>, texto: string, tipo: Aviso['tipo'] = 'ok') {
   setCookie(c, 'lp_aviso', encodeURIComponent(JSON.stringify({ tipo, texto })), {
@@ -26,7 +26,7 @@ export function lerAviso(c: Context<any>): Aviso | null {
   deleteCookie(c, 'lp_aviso', { path: '/' })
   try {
     const a = JSON.parse(decodeURIComponent(v))
-    return a && typeof a.texto === 'string' ? { tipo: a.tipo === 'erro' ? 'erro' : 'ok', texto: a.texto.slice(0, 300) } : null
+    return a && typeof a.texto === 'string' ? { tipo: a.tipo === 'erro' || a.tipo === 'alerta' ? a.tipo : 'ok', texto: a.texto.slice(0, 300) } : null
   } catch {
     return null
   }

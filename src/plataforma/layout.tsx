@@ -53,7 +53,7 @@ type ItemMenu = { href: string; texto: string; icone: string; chave: string }
  * O menu em grupos curtos, do que se usa todo dia ao que se mexe uma vez.
  * O último grupo (ajustes) fica recolhido, a não ser que a tela atual esteja nele.
  */
-const MENU: { titulo?: string; recolhido?: boolean; itens: ItemMenu[] }[] = [
+export const MENU: { titulo?: string; recolhido?: boolean; itens: ItemMenu[] }[] = [
   { itens: [{ href: '/painel', texto: 'Início', icone: 'inicio', chave: 'inicio' }] },
   {
     titulo: 'Vender',
@@ -383,7 +383,20 @@ export function Painel(
           </nav>
           <form class="topo__busca" method="get" action="/painel/buscar" role="search">
             <Icone nome="busca" />
-            <input type="search" name="q" value={p.busca ?? ''} placeholder="Buscar vendas, produtos e clientes" aria-label="Buscar no painel" autocomplete="off" data-busca-global />
+            <input
+              type="search"
+              name="q"
+              value={p.busca ?? ''}
+              placeholder="Buscar vendas, produtos e clientes"
+              aria-label="Buscar no painel"
+              autocomplete="off"
+              role="combobox"
+              aria-expanded="false"
+              aria-controls="sugestoes-busca"
+              aria-autocomplete="list"
+              data-busca-global
+            />
+            <div class="sugestoes" id="sugestoes-busca" role="listbox" aria-label="Sugestões" hidden></div>
             <kbd class="topo__atalho" aria-hidden="true">
               Ctrl K
             </kbd>

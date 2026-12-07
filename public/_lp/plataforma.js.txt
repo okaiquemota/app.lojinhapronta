@@ -739,13 +739,17 @@ document.addEventListener('input', (e) => {
 })()
 
 // Busca geral do topo do painel: Ctrl K (ou ⌘K no Mac) e "/" levam o foco
-// para ela de qualquer tela; Esc devolve. O atalho mostrado acompanha o sistema.
+// para ela de qualquer tela; Esc devolve. Enquanto digita, aparecem sugestões
+// (telas, atalhos, vendas, produtos e clientes) que se escolhem com as setas e
+// Enter. Enter sem escolher nada abre a página completa de resultados.
 {
   const busca = document.querySelector('[data-busca-global]')
+  const caixa = document.getElementById('sugestoes-busca')
   if (busca) {
     const mac = /Mac|iPhone|iPad/.test(navigator.platform)
     const dica = busca.parentElement.querySelector('kbd')
     if (dica && mac) dica.textContent = '⌘K'
+    if (window.matchMedia?.('(max-width: 639px)').matches) busca.placeholder = 'Buscar'
     document.addEventListener('keydown', (e) => {
       const digitando = /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName ?? '') || document.activeElement?.isContentEditable
       if ((e.key === 'k' || e.key === 'K') && (e.ctrlKey || e.metaKey)) {
@@ -755,11 +759,134 @@ document.addEventListener('input', (e) => {
       } else if (e.key === '/' && !digitando) {
         e.preventDefault()
         busca.focus()
-      } else if (e.key === 'Escape' && document.activeElement === busca) {
-        busca.blur()
       }
     })
+
+    if (caixa) {
+      let itens = []
+      let ativo = -1
+      let pedido = 0
+      let espera
+      const fechar = () => {
+        caixa.hidden = true
+        busca.setAttribute('aria-expanded', 'false')
+        busca.removeAttribute('aria-activedescendant')
+        ativo = -1
+      }
+      const marcar = (i) => {
+        ativo = i
+        for (const [n, el] of caixa.querySelectorAll('[role=option]').entries()) {
+          el.setAttribute('aria-selected', String(n === i))
+          if (n === i) {
+            busca.setAttribute('aria-activedescendant', el.id)
+            el.scrollIntoView({ block: 'nearest' })
+          }
+        }
+      }
+      const mostrar = (lista) => {
+        itens = lista
+        caixa.replaceChildren()
+        let grupo = ''
+        for (const [i, it] of lista.entries()) {
+          if (it.grupo !== grupo) {
+            grupo = it.grupo
+            const t = document.createElement('p')
+            t.className = 'sugestoes__grupo'
+            t.textContent = grupo
+            caixa.append(t)
+          }
+          const a = document.createElement('a')
+          a.href = it.href
+          a.id = `sugestao-${i}`
+          a.setAttribute('role', 'option')
+          a.setAttribute('aria-selected', 'false')
+          a.tabIndex = -1
+          const nome = document.createElement('span')
+          nome.textContent = it.texto
+          a.append(nome)
+          if (it.detalhe) {
+            const d = document.createElement('small')
+            d.textContent = it.detalhe
+            a.append(d)
+          }
+          a.addEventListener('mousedown', (e) => e.preventDefault())
+          a.addEventListener('mousemove', () => ativo !== i && marcar(i))
+          caixa.append(a)
+        }
+        if (busca.value.trim().length >= 2) {
+          const tudo = document.createElement('button')
+          tudo.type = 'submit'
+          tudo.className = 'sugestoes__tudo'
+          tudo.textContent = `Ver todos os resultados para “${busca.value.trim()}”`
+          tudo.addEventListener('mousedown', (e) => e.preventDefault())
+          caixa.append(tudo)
+        }
+        const tem = caixa.childElementCount > 0
+        caixa.hidden = !tem
+        busca.setAttribute('aria-expanded', String(tem))
+        ativo = -1
+        busca.removeAttribute('aria-activedescendant')
+      }
+      const buscar = async () => {
+        const n = ++pedido
+        try {
+          const r = await fetch(`/painel/buscar.json?q=${encodeURIComponent(busca.value.trim())}`, { headers: { Accept: 'application/json' } })
+          if (!r.ok) return
+          const { itens: lista } = await r.json()
+          if (n === pedido && document.activeElement === busca) mostrar(lista)
+        } catch {
+          // Sem rede: a busca continua funcionando com Enter.
+        }
+      }
+      busca.addEventListener('input', () => {
+        clearTimeout(espera)
+        espera = setTimeout(buscar, 140)
+      })
+      busca.addEventListener('focus', buscar)
+      busca.addEventListener('blur', () => setTimeout(fechar, 120))
+      busca.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') {
+          if (!caixa.hidden) fechar()
+          else busca.blur()
+          e.preventDefault()
+        } else if (e.key === 'ArrowDown' && itens.length) {
+          e.preventDefault()
+          if (caixa.hidden) buscar()
+          else marcar((ativo + 1) % itens.length)
+        } else if (e.key === 'ArrowUp' && itens.length) {
+          e.preventDefault()
+          marcar(ativo <= 0 ? itens.length - 1 : ativo - 1)
+        } else if (e.key === 'Enter' && ativo >= 0 && !caixa.hidden) {
+          e.preventDefault()
+          location.href = itens[ativo].href
+        }
+      })
+    }
   }
+}
+
+// Linha de tabela inteira clicável: leva ao primeiro link da linha (o do
+// pedido ou do produto). Seleção de texto e cliques em botões e links continuam normais.
+for (const tr of document.querySelectorAll('.corpo-painel .tabela tbody tr')) {
+  const link = tr.querySelector('a[href]:not([target])')
+  if (!link) continue
+  tr.classList.add('linha-clicavel')
+  tr.addEventListener('click', (e) => {
+    if (e.target.closest('a, button, input, select, label, summary') || getSelection()?.toString()) return
+    if (e.ctrlKey || e.metaKey) window.open(link.href)
+    else location.href = link.href
+  })
+}
+
+// Formulário longo com mudanças não salvas: avisa antes de sair da página.
+for (const form of new Set([...document.querySelectorAll('.barra-acoes')].map((b) => b.closest('form')).filter(Boolean))) {
+  let mudou = false
+  form.addEventListener('input', () => (mudou = true))
+  form.addEventListener('change', () => (mudou = true))
+  form.addEventListener('submit', () => (mudou = false))
+  addEventListener('beforeunload', (e) => {
+    if (mudou) e.preventDefault()
+  })
 }
 
 // Filtro de lista (pagamento, data): escolher já aplica, sem botão.
