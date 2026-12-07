@@ -532,3 +532,29 @@
 .corpo-painel .lista-marcadores .marcador { padding: .625rem .75rem; border: 1px solid var(--borda); border-radius: var(--r-2); cursor: pointer; }
 .corpo-painel .lista-marcadores .marcador:hover { border-color: var(--borda-forte, #b9c4c7); }
 .corpo-painel .lista-marcadores .marcador:has(:checked) { border-color: var(--acento); background: color-mix(in srgb, var(--acento) 5%, var(--superficie)); }
+
+/* relatórios: números com o período anterior, rótulo nas colunas, parte do total */
+.numeros--comparar .numero strong { display: flex; align-items: center; gap: var(--e-2); }
+.numeros--comparar .numero small { color: var(--texto-3); }
+.cartao__resumo { font-size: var(--t-2); color: var(--texto-2); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.colunas__barra { position: relative; }
+.colunas__rotulo { position: absolute; bottom: calc(100% + 4px); left: 50%; transform: translateX(-50%); font-size: var(--t-1); color: var(--texto-2); white-space: nowrap; font-variant-numeric: tabular-nums; pointer-events: none; }
+.colunas li:hover .colunas__rotulo, .colunas li:focus-visible .colunas__rotulo { visibility: hidden; }
+.parte { display: flex; align-items: center; gap: var(--e-2); min-width: 8rem; }
+.parte__trilho { flex: 1; height: 6px; border-radius: 3px; background: var(--fundo-2); overflow: hidden; }
+.parte__trilho > span { display: block; height: 100%; border-radius: 3px; background: color-mix(in srgb, var(--marca) 70%, var(--superficie)); }
+.parte__pct { width: 2.5rem; text-align: right; font-size: var(--t-2); color: var(--texto-2); font-variant-numeric: tabular-nums; }
+
+/* telas de ajuste: ocupam a largura toda, alinhadas com o título; três campos por linha */
+@media (min-width: 1100px) {
+  .corpo-painel .pilha--texto { max-width: none; }
+}
+.corpo-painel .linha-campos { grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr)); }
+.corpo-painel .pilha--texto .vazio { padding-block: var(--e-5) var(--e-6); gap: var(--e-2); }
+
+/* só no celular (par do .so-largo) */
+.so-celular { display: none; }
+@media (max-width: 959px) {
+  .so-celular { display: block; margin-top: .25rem; }
+  .numeros--comparar .numero strong { flex-wrap: wrap; row-gap: 2px; font-size: 1.375rem; }
+}
