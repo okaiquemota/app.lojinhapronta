@@ -513,3 +513,22 @@
 .colunas li:last-child .colunas__valor { left: auto; right: 0; transform: translateY(-.375rem); }
 .cartao:has(.colunas) { padding-bottom: var(--e-10); }
 @media (max-width: 639px) { .colunas { gap: 3px; } .colunas__mes { font-size: .625rem; } }
+
+/* abas do tamanho do conteúdo (não esticam no cartão) */
+.corpo-painel .abas { width: fit-content; max-width: 100%; overflow-x: auto; }
+
+/* pedido: linha do tempo */
+.historico { list-style: none; margin: 0; padding: 0; display: grid; }
+.historico li { position: relative; display: flex; justify-content: space-between; gap: var(--e-4); padding: .5rem 0 .5rem 1.375rem; font-size: var(--t-2); }
+.historico li::before { content: ""; position: absolute; left: 3px; top: 50%; width: 7px; height: 7px; margin-top: -3.5px; border-radius: 50%; background: var(--superficie); box-shadow: 0 0 0 1.5px var(--borda-forte, #b9c4c7); }
+.historico li + li::after { content: ""; position: absolute; left: 6px; top: -50%; height: 100%; border-left: 1px solid var(--borda); z-index: 0; }
+.historico li::before { z-index: 1; }
+.historico strong { font-weight: var(--peso-medio); }
+.historico time { color: var(--texto-3); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.historico .historico__marco::before { background: var(--acento); box-shadow: 0 0 0 1.5px var(--acento); }
+
+/* venda manual: produtos em grade, linha marcada destacada */
+.corpo-painel .lista-marcadores { grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr)); gap: var(--e-2); }
+.corpo-painel .lista-marcadores .marcador { padding: .625rem .75rem; border: 1px solid var(--borda); border-radius: var(--r-2); cursor: pointer; }
+.corpo-painel .lista-marcadores .marcador:hover { border-color: var(--borda-forte, #b9c4c7); }
+.corpo-painel .lista-marcadores .marcador:has(:checked) { border-color: var(--acento); background: color-mix(in srgb, var(--acento) 5%, var(--superficie)); }
