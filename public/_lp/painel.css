@@ -552,10 +552,10 @@
 .corpo-painel .linha-campos { grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr)); }
 .corpo-painel .pilha--texto .vazio { padding-block: var(--e-5) var(--e-6); gap: var(--e-2); }
 
-/* só no celular (par do .so-largo) */
-.so-celular { display: none; }
+/* situação do produto embaixo do nome, quando a coluna Situação some (par do .so-largo) */
+.produto-linha__situacao { display: none; }
 @media (max-width: 959px) {
-  .so-celular { display: block; margin-top: .25rem; }
+  .produto-linha__situacao { display: block; margin-top: .25rem; }
   .numeros--comparar .numero strong { flex-wrap: wrap; row-gap: 2px; font-size: 1.375rem; }
 }
 
@@ -586,3 +586,30 @@ html:has(.corpo-painel) { scroll-padding-top: calc(var(--topo, 3.25rem) + 1.5rem
 @media (max-width: 959px) {
   .corpo-painel .grade-pedido > div:last-child { order: -1; }
 }
+
+/* administração da plataforma */
+.lateral__selo--admin { background: var(--texto); }
+.lateral__selo--admin .icone { width: 1rem; height: 1rem; }
+.grade-admin { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: var(--e-6); align-items: start; }
+.grade-relatorio--3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+@media (max-width: 1099px) { .grade-admin, .grade-relatorio--3 { grid-template-columns: 1fr; } }
+.colunas--dias { grid-template-columns: repeat(30, minmax(0, 1fr)); gap: 3px; height: 12rem; }
+.colunas--dias .colunas__mes { left: 50%; right: auto; transform: translateX(-50%); white-space: nowrap; }
+.colunas--dias li:first-child .colunas__mes { left: 0; transform: none; }
+.colunas--dias li:last-child .colunas__mes { left: auto; right: 0; transform: none; }
+.colunas--dias .colunas__rotulo { font-size: .6875rem; }
+.tabela--funil td:first-child { white-space: nowrap; }
+.tabela--funil .parte { min-width: 5rem; }
+.lista-admin { list-style: none; margin: 0; padding: 0; display: grid; }
+.lista-admin li { display: grid; gap: 1px; padding: .5rem 0; border-top: 1px solid var(--borda); }
+.lista-admin li:first-child { border-top: 0; padding-top: 0; }
+.lista-admin a { font-weight: var(--peso-medio); color: var(--texto); text-decoration: none; }
+.lista-admin a:hover { color: var(--marca); text-decoration: underline; }
+.lista-admin small { font-size: var(--t-2); color: var(--texto-3); }
+.passos-admin { list-style: none; margin: 0; padding: 0; display: grid; gap: .5rem; font-size: var(--t-3, .875rem); }
+.passos-admin li { display: flex; align-items: center; gap: .625rem; color: var(--texto-2); }
+.passos-admin li.feito { color: var(--texto); }
+.passos-admin__marca { display: grid; place-items: center; flex: none; width: 1.125rem; height: 1.125rem; border-radius: 50%; box-shadow: inset 0 0 0 1.5px var(--borda-forte); }
+.passos-admin .feito .passos-admin__marca { background: var(--ok, #1f7a4d); box-shadow: none; color: #fff; }
+.passos-admin__marca .icone { width: .75rem; height: .75rem; }
+.tabela--lojas td small { display: block; }

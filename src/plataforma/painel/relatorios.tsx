@@ -17,7 +17,7 @@ const RECEITA_ITEM = `CASE WHEN COALESCE(p.subtotal_centavos, p.total_centavos) 
   THEN i.preco_centavos * 1.0 * p.total_centavos / COALESCE(p.subtotal_centavos, p.total_centavos) ELSE 0 END`
 
 /** Barrinha com a porcentagem de um valor no total. */
-function Parte({ valor, total }: { valor: number; total: number }) {
+export function Parte({ valor, total }: { valor: number; total: number }) {
   const pct = Math.round((valor / total) * 100)
   return (
     <span class="parte">

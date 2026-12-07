@@ -149,7 +149,7 @@ function Lista({
                           <span>
                             <span class="tabela__principal">{p.nome}</span>
                             <small>{p.arquivo_nome ?? 'sem arquivo'}</small>
-                            <span class="so-celular">
+                            <span class="produto-linha__situacao">
                               <SituacaoProduto p={p} />
                             </span>
                           </span>

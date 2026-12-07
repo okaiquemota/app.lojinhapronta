@@ -39,7 +39,8 @@ const METODO_CURTO: Record<string, string> = {
 }
 
 /** Tabela de pedidos. No celular cada linha vira um bloco com total e situação à vista. */
-export function TabelaPedidos({ pedidos, compacta }: { pedidos: Pedido[]; compacta?: boolean }) {
+/** `semLink`: na administração, o pedido é de outra loja e não abre no painel. */
+export function TabelaPedidos({ pedidos, compacta, semLink }: { pedidos: Pedido[]; compacta?: boolean; semLink?: boolean }) {
   return (
     <div class="tabela-rolagem">
       <table class="tabela tabela--pedidos">
@@ -57,15 +58,23 @@ export function TabelaPedidos({ pedidos, compacta }: { pedidos: Pedido[]; compac
           {pedidos.map((p) => (
             <tr>
               <td class="col-numero">
-                <a href={`/painel/pedidos/${p.id}`} tabindex={-1} aria-hidden="true">
-                  #{p.numero}
-                </a>
+                {semLink ? (
+                  <span>#{p.numero}</span>
+                ) : (
+                  <a href={`/painel/pedidos/${p.id}`} tabindex={-1} aria-hidden="true">
+                    #{p.numero}
+                  </a>
+                )}
               </td>
               <td class="col-cliente">
-                <a href={`/painel/pedidos/${p.id}`} class="tabela__principal">
-                  {p.cliente_nome}
-                  <span class="sr-only">, pedido nº {p.numero}</span>
-                </a>
+                {semLink ? (
+                  <span class="tabela__principal">{p.cliente_nome}</span>
+                ) : (
+                  <a href={`/painel/pedidos/${p.id}`} class="tabela__principal">
+                    {p.cliente_nome}
+                    <span class="sr-only">, pedido nº {p.numero}</span>
+                  </a>
+                )}
                 {!compacta && <small>{p.cliente_email}</small>}
               </td>
               <td class="col-data fraco">
