@@ -462,3 +462,54 @@
   .filtros-lista { padding: var(--e-3); }
   .filtros-lista .busca-painel { flex: 1 1 100%; }
 }
+
+/* produtos em tabela: miniatura e nome juntos na primeira coluna */
+.produto-linha { display: flex; align-items: center; gap: var(--e-3); min-width: 0; color: inherit; text-decoration: none !important; }
+.produto-linha:hover .tabela__principal { text-decoration: underline; }
+.produto-linha > span:last-child { display: grid; min-width: 0; }
+.produto-linha .tabela__principal { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 28rem; }
+.produto-linha small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 28rem; }
+.corpo-painel .tabela--produtos .miniatura { width: 2.25rem; flex: none; }
+.tabela .col-acao { width: 3rem; text-align: right; }
+.tabela s { font-size: var(--t-1); margin-right: var(--e-1); }
+
+/* Telas de ajuste (dados da loja, aparência, recebimento, descontos...): no
+   computador largo, cada bloco vira uma seção de configuração como no Stripe
+   e no Shopify, com o título e a explicação numa coluna à esquerda e os
+   campos à direita. */
+@media (min-width: 1100px) {
+  .corpo-painel .pilha--texto { --coluna-ajuste: 15rem; max-width: 62rem; }
+  .corpo-painel .pilha--texto > .cartao:has(> .cartao__topo) {
+    display: flow-root; padding: var(--e-6) var(--e-6) var(--e-6) calc(var(--e-5) + var(--coluna-ajuste) + var(--e-10));
+    background: linear-gradient(to right,
+      var(--fundo-linha) 0 calc(var(--e-5) + var(--coluna-ajuste) + var(--e-5)),
+      var(--borda) 0 calc(var(--e-5) + var(--coluna-ajuste) + var(--e-5) + 1px),
+      var(--superficie) 0);
+  }
+  .corpo-painel .pilha--texto > .cartao > .cartao__topo {
+    float: left; display: block; width: var(--coluna-ajuste);
+    margin: calc(-1 * var(--e-1)) 0 0 calc(-1 * (var(--coluna-ajuste) + var(--e-10) - var(--e-5) + var(--e-5)));
+  }
+  .corpo-painel .pilha--texto > .cartao > .cartao__topo > a { display: inline-block; margin-top: var(--e-2); }
+  .corpo-painel .pilha--texto > .cartao:has(> .cartao__topo) > :not(.cartao__topo) + :not(.cartao__topo) { margin-top: var(--e-4); }
+  .corpo-painel .pilha--texto > .barra-acoes { margin-left: 0; }
+}
+
+/* relatórios: vendas por mês em colunas; o valor aparece ao passar o mouse e no mês atual */
+.colunas { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: var(--e-2); height: 15rem; margin: 0; padding: 2.5rem 0 0; list-style: none; border-bottom: 1px solid var(--borda-forte); }
+.colunas li { position: relative; display: flex; align-items: flex-end; height: 100%; outline-offset: 2px; border-radius: var(--r-1); }
+.colunas__barra { display: block; width: 100%; min-height: 2px; border-radius: 3px 3px 0 0; background: color-mix(in srgb, var(--marca) 78%, var(--superficie)); transition: background-color var(--duracao) var(--curva); }
+.colunas li:hover .colunas__barra, .colunas li:focus-visible .colunas__barra { background: var(--marca); }
+.colunas__atual .colunas__barra { background: var(--marca); }
+.colunas__mes { position: absolute; top: calc(100% + var(--e-2)); left: 0; right: 0; text-align: center; font-size: var(--t-1); color: var(--texto-3); }
+.colunas__valor {
+  position: absolute; top: -2.25rem; left: 50%; transform: translate(-50%, -.375rem);
+  display: none; padding: var(--e-1) var(--e-2); border-radius: var(--r-2); background: var(--texto); color: #fff;
+  font-size: var(--t-1); line-height: 1.35; text-align: center; white-space: nowrap; z-index: 2;
+}
+.colunas__valor small { display: block; color: rgb(255 255 255 / .65); }
+.colunas li:hover .colunas__valor, .colunas li:focus-visible .colunas__valor { display: block; }
+.colunas li:first-child .colunas__valor { left: 0; transform: translateY(-.375rem); }
+.colunas li:last-child .colunas__valor { left: auto; right: 0; transform: translateY(-.375rem); }
+.cartao:has(.colunas) { padding-bottom: var(--e-10); }
+@media (max-width: 639px) { .colunas { gap: 3px; } .colunas__mes { font-size: .625rem; } }

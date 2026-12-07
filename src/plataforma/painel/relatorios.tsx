@@ -133,15 +133,14 @@ export function rotasRelatorios(app: AppPainel) {
         ) : (
           <>
             <Cartao titulo="Vendas por mês" descricao="Pedidos pagos nos últimos 12 meses.">
-              <ol class="barras" aria-label="Vendas por mês">
-                {serie.map((s) => (
-                  <li>
-                    <span class="barras__mes">{nomeDoMes(s.mes)}</span>
-                    <span class="barras__trilho" aria-hidden="true">
-                      <span style={`width:${Math.round((s.soma / maior) * 100)}%`}></span>
-                    </span>
-                    <span class="barras__valor">
-                      {reais(s.soma)} <small>· {plural(s.n, 'pedido', 'pedidos')}</small>
+              <ol class="colunas" aria-label="Vendas por mês">
+                {serie.map((s, i) => (
+                  <li class={i === serie.length - 1 ? 'colunas__atual' : undefined} tabindex={0}>
+                    <span class="colunas__barra" style={`height:${((s.soma / maior) * 100).toFixed(1)}%`} aria-hidden="true"></span>
+                    <span class="colunas__mes">{nomeDoMes(s.mes)}</span>
+                    <span class="colunas__valor">
+                      {reais(s.soma)}
+                      <small>{plural(s.n, 'pedido', 'pedidos')}</small>
                     </span>
                   </li>
                 ))}

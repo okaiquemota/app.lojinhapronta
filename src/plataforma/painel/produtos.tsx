@@ -1,6 +1,6 @@
 import type { AppPainel, Ctx } from './comum'
 import { tela } from './comum'
-import { AreaTexto, BarraAcoes, Botao, Busca, Campo, CampoArquivo, Cartao, Etiqueta, Icone, Marcador, Nota, Selecao, Vazio, avisar } from '../ui'
+import { Abas, AreaTexto, BarraAcoes, Botao, Campo, CampoArquivo, Cartao, Etiqueta, Icone, Marcador, Nota, Selecao, Vazio, avisar } from '../ui'
 import type { Aviso } from '../ui'
 import type { ArquivoExtra, Categoria, Produto } from '../../tipos'
 import { agora, campo, centavosDeTexto, centavosParaCampo, lista, plural, reais, slugificar, tamanhoArquivo, termoDeBusca } from '../../lib/formato'
@@ -41,10 +41,33 @@ async function slugLivre(c: Ctx, nome: string): Promise<string> {
 
 // ── lista ──────────────────────────────────────────────────────────────────
 
-function Lista({ c, produtos, categorias, q }: { c: Ctx; produtos: Produto[]; categorias: Categoria[]; q: string }) {
+type VerProdutos = '' | 'venda' | 'escondidos' | 'arquivados'
+const FILTRO_PRODUTOS: Record<Exclude<VerProdutos, ''>, string> = {
+  venda: 'ativo = 1 AND arquivado = 0',
+  escondidos: 'ativo = 0 AND arquivado = 0',
+  arquivados: 'arquivado = 1',
+}
+
+function Lista({
+  c,
+  produtos,
+  categorias,
+  q,
+  ver,
+  contagem,
+  vendas,
+}: {
+  c: Ctx
+  produtos: Produto[]
+  categorias: Categoria[]
+  q: string
+  ver: VerProdutos
+  contagem: Record<string, number>
+  vendas: Map<string, number>
+}) {
   const nomeCat = new Map(categorias.map((k) => [k.id, k.nome]))
   const base = urlDaLoja(c.env, c.get('loja'))
-  if (!produtos.length && !q) {
+  if (!contagem.todos && !q) {
     return (
       <Cartao>
         <Vazio titulo="Nenhum produto ainda" icone="produtos">
@@ -62,52 +85,104 @@ function Lista({ c, produtos, categorias, q }: { c: Ctx; produtos: Produto[]; ca
       </Cartao>
     )
   }
+  const link = (v: VerProdutos) => {
+    const u = new URLSearchParams()
+    if (v) u.set('ver', v)
+    if (q) u.set('q', q)
+    const t = u.toString()
+    return `/painel/produtos${t ? `?${t}` : ''}`
+  }
+  const aba = (v: VerProdutos, texto: string) => ({ href: link(v), texto, ativo: ver === v, contagem: contagem[v || 'todos'] ?? 0 })
   return (
-    <Cartao>
-      <Busca valor={q} placeholder="Buscar produto" rotulo="Buscar produto" />
+    <Cartao class="cartao--tabela">
+      <div class="barra-filtros">
+        <Abas rotulo="Filtrar produtos" itens={[aba('', 'Todos'), aba('venda', 'À venda'), aba('escondidos', 'Escondidos'), aba('arquivados', 'Arquivados')]} />
+      </div>
+      <form method="get" class="filtros-lista" role="search">
+        {ver && <input type="hidden" name="ver" value={ver} />}
+        <div class="busca-painel">
+          <Icone nome="busca" />
+          <input type="search" name="q" value={q} placeholder="Buscar produto" aria-label="Buscar produto" />
+        </div>
+        {q && (
+          <a class="filtros-lista__limpar" href={link(ver)}>
+            Limpar busca
+          </a>
+        )}
+      </form>
       {produtos.length ? (
-        <ul class="lista-produtos">
-          {produtos.map((p) => {
-            const capa = lista(p.imagens)[0]
-            return (
-              <li>
-                <a href={`/painel/produtos/${p.id}`} class="lista-produtos__item">
-                  <span class="miniatura">{capa ? <img src={urlImagem(capa)} alt="" loading="lazy" /> : <Icone nome="imagem" />}</span>
-                  <span class="lista-produtos__info">
-                    <strong>{p.nome}</strong>
-                    <small>
-                      {p.categoria_id ? nomeCat.get(p.categoria_id) : 'Sem categoria'}
-                      {p.arquivo_nome ? ` · ${p.arquivo_nome}` : ''}
-                    </small>
-                  </span>
-                  <span class="lista-produtos__meta">
-                    <span class="lista-produtos__preco">{p.preco_centavos === 0 ? 'Grátis' : reais(p.preco_centavos)}</span>
-                    <span class="lista-produtos__estado">
-                      {p.arquivado ? (
-                        <Etiqueta>Arquivado</Etiqueta>
-                      ) : p.ativo ? (
-                        <Etiqueta cor="verde">À venda</Etiqueta>
-                      ) : !p.arquivo_key ? (
-                        <Etiqueta cor="amarelo">Falta o arquivo</Etiqueta>
-                      ) : (
-                        <Etiqueta>Escondido</Etiqueta>
-                      )}
-                    </span>
-                  </span>
-                </a>
-                {p.ativo && !p.arquivado ? (
-                  <a class="botao-icone" href={`${base}/produto/${p.slug}`} target="_blank" rel="noopener" aria-label={`Ver ${p.nome} na loja (abre em outra aba)`} title="Ver na loja">
-                    <Icone nome="externo" />
-                  </a>
-                ) : (
-                  <span class="botao-icone" aria-hidden="true"></span>
-                )}
-              </li>
-            )
-          })}
-        </ul>
+        <>
+          <div class="tabela-rolagem">
+            <table class="tabela tabela--produtos">
+              <thead>
+                <tr>
+                  <th>Produto</th>
+                  <th>Situação</th>
+                  <th class="so-largo">Categoria</th>
+                  <th class="num so-largo">Vendas</th>
+                  <th class="num">Preço</th>
+                  <th>
+                    <span class="sr-only">Ver na loja</span>
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {produtos.map((p) => {
+                  const capa = lista(p.imagens)[0]
+                  return (
+                    <tr>
+                      <td>
+                        <a href={`/painel/produtos/${p.id}`} class="produto-linha">
+                          <span class="miniatura">{capa ? <img src={urlImagem(capa)} alt="" loading="lazy" /> : <Icone nome="imagem" />}</span>
+                          <span>
+                            <span class="tabela__principal">{p.nome}</span>
+                            <small>{p.arquivo_nome ?? 'sem arquivo'}</small>
+                          </span>
+                        </a>
+                      </td>
+                      <td>
+                        {p.arquivado ? (
+                          <Etiqueta>Arquivado</Etiqueta>
+                        ) : p.ativo ? (
+                          <Etiqueta cor="verde">À venda</Etiqueta>
+                        ) : !p.arquivo_key ? (
+                          <Etiqueta cor="amarelo">Falta o arquivo</Etiqueta>
+                        ) : (
+                          <Etiqueta>Escondido</Etiqueta>
+                        )}
+                      </td>
+                      <td class="so-largo fraco">{p.categoria_id ? nomeCat.get(p.categoria_id) : '-'}</td>
+                      <td class="num so-largo">{vendas.get(p.id) ?? 0}</td>
+                      <td class="num">
+                        {p.preco_de_centavos && p.preco_de_centavos > p.preco_centavos ? <s class="fraco">{reais(p.preco_de_centavos)}</s> : null}{' '}
+                        {p.preco_centavos === 0 ? 'Grátis' : reais(p.preco_centavos)}
+                      </td>
+                      <td class="col-acao">
+                        {p.ativo && !p.arquivado ? (
+                          <a
+                            class="botao-icone"
+                            href={`${base}/produto/${p.slug}`}
+                            target="_blank"
+                            rel="noopener"
+                            aria-label={`Ver ${p.nome} na loja (abre em outra aba)`}
+                            title="Ver na loja"
+                          >
+                            <Icone nome="externo" />
+                          </a>
+                        ) : null}
+                      </td>
+                    </tr>
+                  )
+                })}
+              </tbody>
+            </table>
+          </div>
+          <div class="paginacao">
+            {produtos.length.toLocaleString('pt-BR')} {produtos.length === 1 ? 'produto' : 'produtos'}
+          </div>
+        </>
       ) : (
-        <Vazio titulo={`Nada encontrado para “${q}”`} icone="busca">
+        <Vazio titulo={q ? `Nada encontrado para “${q}”` : 'Nenhum produto aqui'} icone="busca">
           <Botao href="/painel/produtos" tipo="secundario">
             Ver todos os produtos
           </Botao>
@@ -635,12 +710,32 @@ export function rotasProdutos(app: AppPainel) {
   app.get('/produtos', async (c) => {
     const q = campo(c.req.query('q'), 80)
     const loja = c.get('loja')
-    const r = q
-      ? await c.env.DB.prepare('SELECT * FROM produtos WHERE loja_id = ? AND nome LIKE ? ORDER BY arquivado, criado_em DESC LIMIT 200')
-          .bind(loja.id, termoDeBusca(q))
-          .all<Produto>()
-      : await c.env.DB.prepare('SELECT * FROM produtos WHERE loja_id = ? ORDER BY arquivado, criado_em DESC LIMIT 500').bind(loja.id).all<Produto>()
+    const verQ = c.req.query('ver') ?? ''
+    const ver: VerProdutos = verQ in FILTRO_PRODUTOS ? (verQ as VerProdutos) : ''
+    const conds = ['loja_id = ?']
+    const args: unknown[] = [loja.id]
+    if (q) {
+      conds.push('nome LIKE ?')
+      args.push(termoDeBusca(q))
+    }
+    const condsLista = ver ? [...conds, FILTRO_PRODUTOS[ver]] : conds
+    const [r, cont, vendidos] = await c.env.DB.batch<any>([
+      c.env.DB.prepare(`SELECT * FROM produtos WHERE ${condsLista.join(' AND ')} ORDER BY arquivado, criado_em DESC LIMIT 500`).bind(...args),
+      c.env.DB.prepare(
+        `SELECT COUNT(*) AS todos,
+                COALESCE(SUM(ativo = 1 AND arquivado = 0), 0) AS venda,
+                COALESCE(SUM(ativo = 0 AND arquivado = 0), 0) AS escondidos,
+                COALESCE(SUM(arquivado = 1), 0) AS arquivados
+           FROM produtos WHERE ${conds.join(' AND ')}`,
+      ).bind(...args),
+      c.env.DB.prepare(
+        `SELECT i.produto_id AS id, COUNT(*) AS n FROM pedido_itens i JOIN pedidos p ON p.id = i.pedido_id
+          WHERE p.loja_id = ? AND p.status = 'pago' AND i.produto_id IS NOT NULL GROUP BY i.produto_id`,
+      ).bind(loja.id),
+    ])
     const categorias = await categoriasDa(c)
+    const contagem = (cont.results[0] ?? {}) as Record<string, number>
+    const vendas = new Map((vendidos.results as { id: string; n: number }[]).map((v) => [v.id, v.n]))
     return tela(
       c,
       {
@@ -648,16 +743,16 @@ export function rotasProdutos(app: AppPainel) {
         titulo: 'Produtos',
         acoes: (
           <div class="grupo-botoes">
-            <Botao href="/painel/importar" tipo="secundario" icone="subir">
+            <Botao href="/painel/importar" tipo="secundario" icone="subir" pequeno>
               Enviar vários
             </Botao>
-            <Botao href="/painel/produtos/novo" icone="mais">
+            <Botao href="/painel/produtos/novo" icone="mais" pequeno>
               Novo produto
             </Botao>
           </div>
         ),
       },
-      <Lista c={c} produtos={r.results} categorias={categorias} q={q} />,
+      <Lista c={c} produtos={r.results as Produto[]} categorias={categorias} q={q} ver={ver} contagem={contagem} vendas={vendas} />,
     )
   })
 
