@@ -253,7 +253,11 @@ const CONCORRENTES = [
   { nome: 'Kiwify', mensal: 0, pct: 0.0899, fixo: 249 },
   { nome: 'Hotmart', mensal: 0, pct: 0.099, fixo: 249 },
   { nome: 'Nuvemshop Essencial', mensal: 6900, pct: PIX_MP, fixo: 0 },
+  // Loja WordPress feita por agência: hospedagem mensal (o valor de criação aparece à parte).
+  { nome: 'Loja sob encomenda', mensal: 5250, pct: PIX_MP, fixo: 0 },
 ]
+/** O que a agência cobra para criar a loja, pago antes de vender (preço público, dez/2026). */
+const ENCOMENDA_ENTRADA = 96590
 /** O exemplo da tabela: 30 vendas de R$ 20 no mês. */
 const EXEMPLO = { preco: 2000, vendas: 30 }
 
@@ -262,13 +266,15 @@ function custoMes(c: { mensal: number; pct: number; fixo: number }, preco: numbe
   return Math.round(c.mensal + vendas * (preco * c.pct + c.fixo))
 }
 
-const TABELA_COMPARA: { item: string; lojinha: string; info: string; nuvem: string }[] = [
-  { item: 'Taxa por venda', lojinha: '0%', info: '8,99% a 9,9% + R$ 2,49', nuvem: '0% com Nuvem Pago, 2% com outro meio' },
-  { item: 'Mensalidade', lojinha: 'R$ 29,90', info: 'R$ 0', nuvem: 'R$ 69 (Essencial)' },
-  { item: 'Onde o dinheiro cai', lojinha: 'Na sua conta do Mercado Pago. Pix na hora', info: 'Na conta da plataforma. Cartão em 15 a 30 dias, saque pago', nuvem: 'No Nuvem Pago. Cartão de 2 a 30 dias, saque R$ 0,99' },
-  { item: 'Loja com todos os seus materiais', lojinha: 'Sim, feita para material digital', info: 'Uma página por produto', nuvem: 'Sim, pensada para produto físico' },
-  { item: 'Lista das suas clientes', lojinha: 'Sim, com planilha para baixar', info: 'Sim', nuvem: 'Sim' },
-  { item: 'Pra testar', lojinha: '7 dias grátis, sem cartão', info: 'Grátis, paga por venda', nuvem: 'Plano grátis ou 7 dias' },
+const TABELA_COMPARA: { item: string; lojinha: string; info: string; nuvem: string; encomenda: string }[] = [
+  { item: 'Taxa por venda', lojinha: '0%', info: '8,99% a 9,9% + R$ 2,49', nuvem: '0% com Nuvem Pago, 2% com outro meio', encomenda: '0%' },
+  { item: 'Mensalidade', lojinha: 'R$ 29,90', info: 'R$ 0', nuvem: 'R$ 69 (Essencial)', encomenda: 'Hospedagem a partir de R$ 52,50, mais R$ 965,90 para criar' },
+  { item: 'Loja no ar', lojinha: 'No mesmo dia, montada por você', info: 'Na hora, uma página por produto', nuvem: 'No mesmo dia', encomenda: 'Em até 30 dias, depois de pagar' },
+  { item: 'Mudar algo na loja', lojinha: 'Você mesma, pelo celular', info: 'Você mesma', nuvem: 'Você mesma', encomenda: 'Pede para quem fez ou mexe no WordPress' },
+  { item: 'Onde o dinheiro cai', lojinha: 'Na sua conta do Mercado Pago. Pix na hora', info: 'Na conta da plataforma. Cartão em 15 a 30 dias, saque pago', nuvem: 'No Nuvem Pago. Cartão de 2 a 30 dias, saque R$ 0,99', encomenda: 'Na sua conta do Mercado Pago' },
+  { item: 'Loja com todos os seus materiais', lojinha: 'Sim, feita para material digital', info: 'Uma página por produto', nuvem: 'Sim, pensada para produto físico', encomenda: 'Sim, montada para você' },
+  { item: 'Lista das suas clientes', lojinha: 'Sim, com planilha para baixar', info: 'Sim', nuvem: 'Sim', encomenda: 'Sim' },
+  { item: 'Pra testar', lojinha: '7 dias grátis, sem cartão', info: 'Grátis, paga por venda', nuvem: 'Plano grátis ou 7 dias', encomenda: 'Não tem. Paga antes de ver a loja' },
 ]
 
 function dadosEstruturados(env: Env, descricao: string, menorCentavos: number) {
@@ -582,13 +588,14 @@ export function PaginaInicial({ env, planos }: { env: Env; planos: Plano[] }) {
                 />
                 <div class="compara">
                   <table class="compara__tabela">
-                    <caption class="sr-only">Lojinha Pronta comparada com Kiwify, Hotmart e Nuvemshop</caption>
+                    <caption class="sr-only">Lojinha Pronta comparada com Kiwify, Hotmart, Nuvemshop e loja feita sob encomenda</caption>
                     <thead>
                       <tr>
                         <th scope="col"><span class="sr-only">Item</span></th>
                         <th scope="col" class="compara__nossa">Lojinha Pronta</th>
                         <th scope="col">Kiwify e Hotmart</th>
                         <th scope="col">Nuvemshop</th>
+                        <th scope="col">Loja sob encomenda</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -607,6 +614,11 @@ export function PaginaInicial({ env, planos }: { env: Env; planos: Plano[] }) {
                         <td data-rotulo="Nuvemshop">
                           <strong>{reais(custoMes(CONCORRENTES[2], EXEMPLO.preco, EXEMPLO.vendas))}</strong>
                         </td>
+                        <td data-rotulo="Loja sob encomenda">
+                          <strong>{reais(custoMes(CONCORRENTES[3], EXEMPLO.preco, EXEMPLO.vendas))}</strong>
+                          <br />
+                          <small>e {reais(ENCOMENDA_ENTRADA)} antes da primeira venda</small>
+                        </td>
                       </tr>
                       {TABELA_COMPARA.map((l) => (
                         <tr>
@@ -614,14 +626,16 @@ export function PaginaInicial({ env, planos }: { env: Env; planos: Plano[] }) {
                           <td class="compara__nossa" data-rotulo="Lojinha Pronta">{l.lojinha}</td>
                           <td data-rotulo="Kiwify e Hotmart">{l.info}</td>
                           <td data-rotulo="Nuvemshop">{l.nuvem}</td>
+                          <td data-rotulo="Loja sob encomenda">{l.encomenda}</td>
                         </tr>
                       ))}
                     </tbody>
                   </table>
                 </div>
                 <p class="secao__nota secao__nota--centro">
-                  Taxas públicas de cada plataforma em novembro de 2026, com pagamento por Pix. Na Lojinha Pronta, o plano {planos.find((p) => p.preco_centavos === menor)?.nome ?? 'mais barato'} mais a tarifa do Pix
-                  do Mercado Pago (0,99%), que fica com ele. Kiwify e Hotmart: taxa por venda aprovada. Nuvemshop: plano Essencial com Nuvem Pago. As marcas citadas
+                  Preços e taxas públicos de cada opção em novembro e dezembro de 2026, com pagamento por Pix. Na Lojinha Pronta, o plano {planos.find((p) => p.preco_centavos === menor)?.nome ?? 'mais barato'} mais a tarifa do Pix
+                  do Mercado Pago (0,99%), que fica com ele. Kiwify e Hotmart: taxa por venda aprovada. Nuvemshop: plano Essencial com Nuvem Pago. Loja sob encomenda: preço
+                  público de uma agência que monta lojas WordPress para professoras (criação mais hospedagem), com Pix do Mercado Pago. As marcas citadas
                   pertencem aos seus donos.
                 </p>
               </div>
