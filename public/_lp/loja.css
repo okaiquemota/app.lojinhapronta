@@ -441,6 +441,8 @@ p { margin: 0; }
 .pedido { display: grid; gap: var(--e-5); max-width: 40rem; margin: 0 auto; }
 .pedido h1 { font-size: var(--t-7); }
 .pedido__texto { color: var(--texto-2); }
+.pedido__zap { display: flex; flex-wrap: wrap; align-items: center; gap: var(--e-2) var(--e-3); margin: var(--e-3) 0 var(--e-4); }
+.pedido__zap small { color: var(--texto-2); flex: 1 1 16rem; }
 .downloads { list-style: none; margin: var(--e-2) 0 0; padding: 0; display: grid; gap: var(--e-3); }
 .downloads li { display: flex; align-items: center; justify-content: space-between; gap: var(--e-4); padding: var(--e-4) var(--e-5); border: 1px solid var(--borda); border-radius: var(--r-3); }
 .downloads strong { display: block; font-weight: var(--peso-forte); }

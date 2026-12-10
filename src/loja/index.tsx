@@ -1253,6 +1253,18 @@ app.get('/pedido/:token', async (c) => {
               <p class="pedido__texto">
                 Guarde esta página nos favoritos: ela é o seu acesso aos arquivos. {pedido.email_enviado_em ? `Também mandamos o link para ${pedido.cliente_email}.` : ''}
               </p>
+              <p class="pedido__zap">
+                <a
+                  class="btn btn--zap btn--pequeno"
+                  href={`https://wa.me/?text=${encodeURIComponent(`Meus arquivos da ${loja.nome} (pedido nº ${pedido.numero}): ${urlDaLoja(c.env, loja)}/pedido/${pedido.token}`)}`}
+                  target="_blank"
+                  rel="noopener"
+                >
+                  <IconeZap />
+                  Guardar o link no meu WhatsApp
+                </a>
+                <small>Abre o WhatsApp com o link pronto. Mande para você mesma e ache os arquivos quando precisar.</small>
+              </p>
               <ul class="downloads">
                 {itens.flatMap((i) => {
                   const extras = kit.get(i.id) ?? []

@@ -465,13 +465,21 @@ export function rotasVendas(app: AppPainel) {
                   <button type="button" class="botao botao--secundario botao--pequeno" data-copiar={link}>
                     <Icone nome="copiar" /> Copiar link dos arquivos
                   </button>
+                  <a
+                    class="botao botao--secundario botao--pequeno"
+                    href={`https://wa.me/?text=${encodeURIComponent(`Oi, ${p.cliente_nome.split(' ')[0]}! Aqui estão os seus arquivos do pedido nº ${p.numero}: ${link}`)}`}
+                    target="_blank"
+                    rel="noopener"
+                  >
+                    <Icone nome="conversa" /> Mandar pelo WhatsApp
+                  </a>
                   <form method="post" action={`/painel/pedidos/${p.id}/reenviar`} data-enviando="Enviando…">
                     <Botao tipo="secundario" pequeno icone="email">
                       Reenviar e-mail
                     </Botao>
                   </form>
                 </div>
-                <p class="campo__ajuda">O link leva direto aos downloads. Mande pelo WhatsApp se o e-mail não chegou.</p>
+                <p class="campo__ajuda">O link leva direto aos downloads. O botão do WhatsApp abre a mensagem pronta: é só escolher a conversa da cliente.</p>
               </>
             )}
           </Cartao>
