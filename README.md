@@ -205,6 +205,36 @@ Os segredos do Worker (`SEGREDO_APP`, `TURNSTILE_SECRET` etc.) continuam no
 Cloudflare, não no GitHub. O deploy avisa se `SEGREDO_APP` ou
 `TURNSTILE_SECRET` estiverem faltando.
 
+### Rotinas automáticas
+
+Rodam no GitHub Actions, de graça, com os mesmos secrets da Cloudflare:
+
+| Workflow | Quando | O que faz |
+| --- | --- | --- |
+| Backup do banco | todo dia, 03:30 | `wrangler d1 export` do banco inteiro, guardado 30 dias como artefato |
+| Verificação diária | todo dia, 08:00 | confere se o site, o painel, uma loja por subdomínio e uma por domínio próprio abrem, o tamanho do banco contra o limite do plano e o vencimento do domínio no Registro.br |
+
+Se algo precisar de atenção ou uma rotina falhar, a execução fica vermelha e
+chega um e-mail. Para o e-mail vir pelo Resend (além do aviso padrão do
+GitHub), crie mais dois secrets no GitHub:
+
+- `RESEND_API_KEY`: a mesma chave do Resend que o Worker usa.
+- `ALERTA_EMAIL`: para onde vão os alertas (pode ser mais de um, separados por vírgula).
+
+O limite do banco considerado é 500 MB (plano grátis). No Workers Paid o
+limite é 10 GB: crie a variável `LIMITE_BANCO_MB` = `10240` em **Settings →
+Secrets and variables → Actions → Variables**.
+
+Para restaurar um backup: baixe o artefato, descompacte e rode
+`npx wrangler d1 execute lojinha-pronta --remote --file banco.sql` num banco
+vazio (crie um novo com `wrangler d1 create` e troque o `database_id` no
+`wrangler.jsonc`). Para voltar o banco atual alguns dias no tempo, o D1 também
+tem o Time Travel: `npx wrangler d1 time-travel restore lojinha-pronta --timestamp=<data>`.
+
+Atualizações: o Dependabot (`.github/dependabot.yml`) abre PR só para
+correções de segurança das dependências e, uma vez por mês, para as versões
+das ações do GitHub.
+
 ## Colocar no ar
 
 **Migração nova:** a versão de 27/11/2026 traz `migrations/0002_indice_avisos.sql`
