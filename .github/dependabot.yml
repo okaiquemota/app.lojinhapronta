@@ -1,0 +1,20 @@
+# Atualizações automáticas (igual ao ForLabs).
+# - npm: só correções de segurança (o limite 0 desliga as atualizações comuns;
+#   as de segurança continuam abrindo PR quando há uma vulnerabilidade).
+# - GitHub Actions: uma vez por mês, tudo junto num PR só, para os workflows
+#   não pararem quando o GitHub aposentar uma versão antiga.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: monthly
+    open-pull-requests-limit: 0
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    groups:
+      actions:
+        patterns: ['*']

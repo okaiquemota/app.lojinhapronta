@@ -1,0 +1,63 @@
+name: Backup do banco
+
+# Cópia diária do banco (D1) fora da Cloudflare. O D1 tem o "Time Travel"
+# (volta no tempo dentro da própria Cloudflare), mas isto guarda um arquivo .sql
+# independente: se a conta, o banco ou uma migração der problema, ainda há cópia.
+# Cada cópia fica 30 dias como artefato, em
+# Actions → Backup do banco → (execução) → Artifacts.
+# Usa os mesmos secrets da publicação (ver README, Rotinas automáticas).
+
+on:
+  schedule:
+    - cron: '30 6 * * *' # todo dia às 03:30 em Brasília
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+concurrency:
+  group: backup-banco
+  cancel-in-progress: false
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+
+      - name: Exportar o banco
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then
+            echo "::error::Faltam os secrets CLOUDFLARE_API_TOKEN e/ou CLOUDFLARE_ACCOUNT_ID (ver README, Publicação automática)."
+            exit 1
+          fi
+          mkdir -p backup
+          npx wrangler d1 export lojinha-pronta --remote --output backup/banco.sql
+          # Uma cópia vazia ou sem tabelas indica falha silenciosa: melhor ficar vermelho.
+          test -s backup/banco.sql || { echo "::error::backup/banco.sql saiu vazio"; exit 1; }
+          grep -q "CREATE TABLE" backup/banco.sql || { echo "::error::backup/banco.sql não tem nenhuma tabela"; exit 1; }
+          ls -lh backup
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: backup-banco-${{ github.run_number }}-${{ github.run_id }}
+          path: backup/
+          retention-days: 30
+          compression-level: 9
+          if-no-files-found: error
+
+      - name: Avisar por e-mail
+        if: failure()
+        env:
+          RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
+          ALERTA_EMAIL: ${{ secrets.ALERTA_EMAIL }}
+        run: node ferramentas/rotina/alerta.mjs falha "Backup do banco"
