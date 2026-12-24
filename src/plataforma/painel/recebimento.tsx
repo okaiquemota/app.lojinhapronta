@@ -8,6 +8,7 @@ import { abrirAssinado, assinar } from '../../lib/seguranca'
 import { dataBR, diasAte, campo, plural, reais } from '../../lib/formato'
 import { plano as buscarPlano, planos as listarPlanos, situacaoDaAssinatura } from '../../lib/lojas'
 import {
+  assinaturaValendo,
   cancelarAssinatura,
   concluirCheckout,
   iniciarAssinatura,
@@ -300,6 +301,11 @@ export function rotasRecebimento(app: AppPainel) {
       return c.redirect('/painel/plano')
     }
     try {
+      // Aba antiga aberta depois de assinar: uma segunda assinatura cobraria em dobro.
+      if (await assinaturaValendo(c.env, c.get('loja'))) {
+        avisar(c, 'Sua loja já tem uma assinatura. Para mudar de plano, use os botões abaixo.', 'alerta')
+        return c.redirect('/painel/plano')
+      }
       return c.redirect(await iniciarAssinatura(c.env, c.get('loja'), p, c.get('usuario').email, c.env.APP_URL))
     } catch (e) {
       registrar('erro', 'assinar', { erro: e })

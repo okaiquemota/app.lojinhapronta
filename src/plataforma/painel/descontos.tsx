@@ -148,6 +148,7 @@ async function telaDescontos(c: Ctx, erros: Record<string, string> = {}, valores
           <div class="linha-campos">
             <Selecao
               rotulo="Tipo"
+              id="c-promo-tipo"
               nome="tipo"
               valor={valores.ptipo ?? 'leve_pague'}
               opcoes={[
@@ -170,7 +171,7 @@ async function telaDescontos(c: Ctx, erros: Record<string, string> = {}, valores
             />
           </div>
           <div class="linha-campos">
-            <Campo rotulo="Vale até (opcional)" nome="valido_ate" valor={valores.pvalido_ate} tipo="date" erro={erros.pvalido_ate} />
+            <Campo rotulo="Vale até (opcional)" id="c-promo-valido_ate" nome="valido_ate" valor={valores.pvalido_ate} tipo="date" erro={erros.pvalido_ate} />
           </div>
           <div>
             <Botao tipo="secundario" icone="mais">

@@ -12,7 +12,7 @@ import { urlDaLoja } from './dominio'
 import { enviarEmail, escaparHtml, moldeEmail } from './email'
 import { agora, reais } from './formato'
 import { itensDoPedido, sincronizarPedido } from './pedidos'
-import { cabecalhosDescadastro, janelaDosLembretes, lembreteDaVez, linkDescadastro } from './recuperacao'
+import { cabecalhosDescadastro, cortesDosLembretes, janelaDosLembretes, lembreteDaVez, linkDescadastro, podeReceberLembrete } from './recuperacao'
 import { registrar } from './registro'
 
 const NAO_DESCADASTRADO = `NOT EXISTS (SELECT 1 FROM descadastros d WHERE d.loja_id = p.loja_id AND d.email = p.cliente_email)`
@@ -24,10 +24,12 @@ export async function lembrarPagamentos(env: Env): Promise<number> {
   const r = await env.DB.prepare(
     `SELECT p.* FROM pedidos p JOIN lojas l ON l.id = p.loja_id
       WHERE p.status = 'pendente' AND p.total_centavos > 0 AND p.lembrete2_enviado_em IS NULL
+        AND p.mp_preferencia_id IS NOT NULL AND ${podeReceberLembrete('p.criado_em', 'p.lembrete_enviado_em')}
         AND p.criado_em > ? AND p.criado_em < ? AND l.lembrete_pagamento = 1 AND ${NAO_DESCADASTRADO}
-      ORDER BY p.criado_em LIMIT 100`,
+        AND NOT EXISTS (SELECT 1 FROM pedidos c WHERE c.loja_id = p.loja_id AND c.cliente_email = p.cliente_email AND c.status = 'pago' AND c.criado_em >= p.criado_em)
+      ORDER BY p.criado_em LIMIT 6`,
   )
-    .bind(j.de, j.ate)
+    .bind(...cortesDosLembretes(agoraMs), j.de, j.ate)
     .all<Pedido>()
   let enviados = 0
   for (const p of r.results) {
@@ -38,21 +40,11 @@ export async function lembrarPagamentos(env: Env): Promise<number> {
       const coluna = vez === 1 ? 'lembrete_enviado_em' : 'lembrete2_enviado_em'
       const marcou = await env.DB.prepare(`UPDATE pedidos SET ${coluna} = ? WHERE id = ? AND ${coluna} IS NULL`).bind(agora(), p.id).run()
       if (!marcou.meta.changes) continue
-      // Já estava pago (o aviso se perdeu) ou comprou em outro pedido: desfaz a
-      // marca, para o relatório não contar como venda recuperada pelo lembrete.
-      const desfazer = () => env.DB.prepare(`UPDATE pedidos SET ${coluna} = NULL WHERE id = ?`).bind(p.id).run()
       const atual = await sincronizarPedido(env, p).catch(() => p)
       if (atual.status !== 'pendente') {
-        await desfazer()
-        continue
-      }
-      const comprouDepois = await env.DB.prepare(
-        `SELECT 1 FROM pedidos WHERE loja_id = ? AND cliente_email = ? AND status = 'pago' AND criado_em >= ? LIMIT 1`,
-      )
-        .bind(p.loja_id, p.cliente_email, p.criado_em)
-        .first()
-      if (comprouDepois) {
-        await desfazer()
+        // Já estava pago (o aviso se perdeu): desfaz a marca, para o relatório
+        // não contar como venda recuperada pelo lembrete.
+        await env.DB.prepare(`UPDATE pedidos SET ${coluna} = NULL WHERE id = ?`).bind(p.id).run()
         continue
       }
       const loja = await env.DB.prepare('SELECT * FROM lojas WHERE id = ?').bind(p.loja_id).first<Loja>()
@@ -107,7 +99,7 @@ export async function pedirAvaliacoes(env: Env): Promise<number> {
       WHERE p.status = 'pago' AND p.avaliacao_pedida_em IS NULL AND l.pedir_avaliacao = 1 AND ${NAO_DESCADASTRADO}
         AND p.pago_em > ? AND p.pago_em < ?
         AND NOT EXISTS (SELECT 1 FROM avaliacoes a JOIN pedido_itens i ON i.id = a.item_id WHERE i.pedido_id = p.id)
-      ORDER BY p.pago_em LIMIT 50`,
+      ORDER BY p.pago_em LIMIT 10`,
   )
     .bind(new Date(agoraMs - 10 * 86_400_000).toISOString(), new Date(agoraMs - 3 * 86_400_000).toISOString())
     .all<Pedido>()
@@ -119,11 +111,13 @@ export async function pedirAvaliacoes(env: Env): Promise<number> {
       const loja = await env.DB.prepare('SELECT * FROM lojas WHERE id = ?').bind(p.loja_id).first<Loja>()
       if (!loja) continue
       const itens = await itensDoPedido(env, p.id)
+      const sair = linkDescadastro(env, loja, 'p', p.token)
       const ok = await enviarEmail(env, {
         para: p.cliente_email,
         nomeRemetente: loja.nome,
         responderPara: loja.email_contato || undefined,
         assunto: `O que achou do material da ${loja.nome}?`,
+        cabecalhos: cabecalhosDescadastro(sair),
         html: moldeEmail({
           cor: loja.cor_marca,
           titulo: 'Conte o que achou',
@@ -133,7 +127,7 @@ export async function pedirAvaliacoes(env: Env): Promise<number> {
             'Leva um minuto: escolha as estrelas e, se quiser, deixe um comentário. Ajuda muito quem faz o material e quem ainda vai comprar.',
           ],
           botao: { texto: 'Avaliar', url: `${urlDaLoja(env, loja)}/pedido/${p.token}#avaliar` },
-          rodape: `${escaparHtml(loja.nome)} · Pedido nº ${p.numero}. Só mandamos este pedido de avaliação uma vez.`,
+          rodape: `${escaparHtml(loja.nome)} · Pedido nº ${p.numero}. Só mandamos este pedido de avaliação uma vez. <a href="${escaparHtml(sair)}" style="color:#5b6468">Não quero mais receber</a>`,
         }),
       })
       if (ok) enviados++

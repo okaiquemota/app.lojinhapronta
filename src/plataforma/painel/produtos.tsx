@@ -342,6 +342,7 @@ function ArquivosDoKit({ produto, extras, limite, erro }: { produto: Produto; ex
           {extras.length < MAX_EXTRAS && (
             <form method="post" action={`/painel/produtos/${produto.id}/arquivos`} enctype="multipart/form-data" class="form" data-enviando="Enviando…" data-envio-direto="/painel/arquivos">
               <CampoArquivo
+                id="c-arquivo-kit"
                 rotulo="Adicionar arquivo ao kit"
                 nome="arquivo"
                 aceita=".pdf,.zip,.rar,.png,.jpg,.jpeg,.docx,.xlsx,.pptx,.mp3,.mp4,.epub"
@@ -489,6 +490,7 @@ function Formulario({
               aceita="image/jpeg,image/png,image/webp"
               multiplo
               reduzir
+              erro={erros.imagens}
               ajuda="JPG, PNG ou WEBP. Fotos grandes do celular são reduzidas antes de subir."
             />
           </Cartao>
@@ -634,9 +636,11 @@ async function salvar(c: Ctx, existente: Produto | null): Promise<{ ok: true; id
   const limiteArq = await limiteDeArquivo(c.env, loja)
   const novasImagens: string[] = []
   let arquivo: { key: string; nome: string; tamanho: number } | null = null
+  let campoComErro = 'imagens'
   try {
     const imgs = (Array.isArray(f.imagens) ? f.imagens : [f.imagens]).map(arquivoEnviado).filter((x): x is File => !!x)
     for (const img of imgs.slice(0, 10)) novasImagens.push(await guardarImagem(c.env, loja.id, img))
+    campoComErro = 'arquivo'
     const direto = typeof um('arquivo_key') === 'string' ? String(um('arquivo_key')) : ''
     const arq = arquivoEnviado(um('arquivo'))
     if (direto) {
@@ -648,12 +652,14 @@ async function salvar(c: Ctx, existente: Produto | null): Promise<{ ok: true; id
     } else if (arq) arquivo = await guardarArquivo(c.env, loja.id, arq, limiteArq)
   } catch (e) {
     await apagar(c.env, ...novasImagens, arquivo?.key)
-    return { ok: false, v, erros: { arquivo: (e as Error).message } }
+    return { ok: false, v, erros: { [campoComErro]: (e as Error).message } }
   }
 
   const remover = new Set((Array.isArray(f.remover_imagem) ? f.remover_imagem : [f.remover_imagem]).filter((x): x is string => typeof x === 'string'))
   const anteriores = lista(existente?.imagens)
-  const imagens = [...anteriores.filter((k) => !remover.has(k)), ...novasImagens].slice(0, 12)
+  const todasImagens = [...anteriores.filter((k) => !remover.has(k)), ...novasImagens]
+  const imagens = todasImagens.slice(0, 12)
+  await apagar(c.env, ...todasImagens.slice(12)) // passou de 12: não deixa foto solta no armazenamento
   const temArquivo = !!(arquivo || existente?.arquivo_key)
 
   // Ficar à venda exige arquivo e caber no plano.

@@ -51,6 +51,13 @@ export async function iniciarAssinatura(env: Env, loja: Loja, plano: Plano, emai
   return s.url
 }
 
+/** Já existe assinatura em dia? Pergunta ao Stripe: o banco pode estar atrasado. */
+export async function assinaturaValendo(env: Env, loja: Loja): Promise<boolean> {
+  if (!loja.assinatura_id || ['canceled', 'incomplete_expired'].includes(loja.assinatura_status ?? '')) return false
+  const a = await sincronizarAssinatura(env, loja.assinatura_id)
+  return !!a && STATUS_EM_DIA.includes(a.status)
+}
+
 /** Volta do Checkout: confere a sessão e traz a assinatura, sem esperar o webhook. */
 export async function concluirCheckout(env: Env, loja: Loja, sessaoId: string): Promise<boolean> {
   const s = await buscarCheckout(env, sessaoId)

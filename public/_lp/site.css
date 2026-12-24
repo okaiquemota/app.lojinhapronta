@@ -233,7 +233,8 @@ ul, ol { margin: 0; padding: 0; list-style: none; }
 .faixa-cta p { font-size: var(--t-5); color: var(--texto-2); }
 .faixa-cta strong { color: var(--texto); font-weight: var(--peso-forte); }
 
-/* a Loja do Kiwi, no celular */
+/* a Loja do Kiwi, no celular (inclinado: a ponta não pode abrir rolagem para o lado) */
+#portfolio { overflow-x: clip; }
 .caso { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: clamp(var(--e-8), 7vw, var(--e-24)); align-items: center; }
 @media (max-width: 767px) { .caso { grid-template-columns: 1fr; } .caso__celular { order: 2; } }
 .caso__celular { margin: 0; justify-self: center; width: min(100%, 18rem); transform: rotate(-2.5deg); }

@@ -15,7 +15,7 @@ import { plano as buscarPlano } from './lojas'
 import { criarPreferencia, descritorFatura, metodoDoPagamento, pagamentosDaReferencia, buscarPagamento, type Pagamento } from './mercadopago'
 import { gerarId, gerarToken } from './seguranca'
 import { ofertaDoCarrinho } from './oferta'
-import { fecharCarrinhos } from './recuperacao'
+import { fecharCarrinhos, reabrirCarrinhos } from './recuperacao'
 import { calcularDescontos, codigoDeCupom, type Calculo, type Cupom, type LinhaDesconto, type Promocao } from './descontos'
 import { registrar } from './registro'
 
@@ -189,7 +189,7 @@ export async function criarPedido(
   }
 
   const https = urlPedido.startsWith('https://')
-  const pref = await criarPreferencia(conta!.token, {
+  const cobranca: Parameters<typeof criarPreferencia>[1] = {
     // Com desconto, cada item vai com a sua parte do preço final (a soma bate
     // com o total). Item que ficou de graça não vai: o Mercado Pago recusa 0.
     items: itens
@@ -206,7 +206,19 @@ export async function criarPedido(
     statement_descriptor: descritorFatura(loja.nome) || undefined,
     marketplace_fee: pedido.taxa_centavos > 0 ? pedido.taxa_centavos / 100 : undefined,
     metadata: { loja_id: loja.id, pedido_id: pedido.id },
-  })
+  }
+  let pref: Awaited<ReturnType<typeof criarPreferencia>>
+  try {
+    pref = await criarPreferencia(conta!.token, cobranca)
+  } catch (e) {
+    // Sem cobrança não há como pagar este pedido: cancela, para ele não ficar
+    // "aguardando" nem virar lembrete, e devolve o carrinho guardado à fila.
+    await env.DB.batch([
+      env.DB.prepare(`UPDATE pedidos SET status = 'cancelado' WHERE id = ? AND status = 'pendente'`).bind(pedido.id),
+      reabrirCarrinhos(env, pedido.id),
+    ])
+    throw e
+  }
   await env.DB.prepare('UPDATE pedidos SET mp_preferencia_id = ? WHERE id = ?').bind(pref.id, pedido.id).run()
   pedido.mp_preferencia_id = pref.id
   return { pedido, destino: pref.init_point }
@@ -298,23 +310,29 @@ export async function sincronizarPedido(env: Env, pedido: Pedido, pagamentoId?: 
   } else {
     pagamentos = await pagamentosDaReferencia(conta.token, pedido.id)
   }
+  const devolvido = (p: Pagamento) => p.status === 'refunded' || p.status === 'charged_back'
+  // Quem pagou duas vezes e recebeu uma de volta continua com a compra: antes de
+  // cortar o download, olha se há outro pagamento aprovado do mesmo pedido.
+  if (pagamentoId && pagamentos.some(devolvido)) pagamentos.push(...(await pagamentosDaReferencia(conta.token, pedido.id)))
   pagamentos = pagamentos.filter((p) => p.external_reference === pedido.id)
 
   await env.DB.prepare('UPDATE pedidos SET verificado_em = ? WHERE id = ?').bind(agora(), pedido.id).run()
 
   const escolhido =
+    pagamentos.find((p) => pagaOPedido(p, pedido)) ??
+    pagamentos.find(devolvido) ??
     pagamentos.find((p) => p.status === 'approved') ??
-    pagamentos.find((p) => p.status === 'refunded' || p.status === 'charged_back') ??
     pagamentos[0]
   if (!escolhido) return pedido
   return aplicarPagamento(env, pedido, escolhido)
 }
 
-async function aplicarPagamento(env: Env, pedido: Pedido, p: Pagamento): Promise<Pedido> {
-  const pagoCerto =
-    p.status === 'approved' && p.currency_id === 'BRL' && Math.round(p.transaction_amount * 100) >= pedido.total_centavos
+function pagaOPedido(p: Pagamento, pedido: Pedido): boolean {
+  return p.status === 'approved' && p.currency_id === 'BRL' && Math.round(p.transaction_amount * 100) >= pedido.total_centavos
+}
 
-  if (pagoCerto && pedido.status === 'pendente') {
+async function aplicarPagamento(env: Env, pedido: Pedido, p: Pagamento): Promise<Pedido> {
+  if (pagaOPedido(p, pedido) && pedido.status === 'pendente') {
     await marcarPago(env, pedido, { metodo: metodoDoPagamento(p), mpPagamentoId: String(p.id), mpStatus: p.status })
     return { ...pedido, status: 'pago', pago_em: agora(), metodo: metodoDoPagamento(p), mp_pagamento_id: String(p.id), mp_status: p.status }
   }
@@ -410,18 +428,52 @@ export async function enviarEmailsDoPedido(env: Env, pedidoId: string, soComprad
   return ok
 }
 
-/** Rede de segurança do cron: pedido pendente cujo aviso nunca chegou. */
+/**
+ * Rede de segurança do cron: compra paga cujo e-mail com os arquivos não saiu
+ * (Resend fora do ar, por exemplo). Tenta de novo por até 6 horas; depois disso
+ * o painel mostra "não enviado" e a lojista reenvia. Venda manual fica de fora:
+ * nela, quem decide se o e-mail vai é a lojista.
+ */
+export async function reenviarEntregas(env: Env): Promise<number> {
+  if (!env.RESEND_API_KEY) return 0
+  const agoraMs = Date.now()
+  const r = await env.DB.prepare(
+    `SELECT id FROM pedidos WHERE status = 'pago' AND email_enviado_em IS NULL AND COALESCE(metodo, '') != 'manual'
+       AND pago_em > ? AND pago_em < ? ORDER BY pago_em DESC LIMIT 3`,
+  )
+    .bind(new Date(agoraMs - 6 * 3_600_000).toISOString(), new Date(agoraMs - 10 * 60_000).toISOString())
+    .all<{ id: string }>()
+  let enviados = 0
+  for (const p of r.results) {
+    try {
+      if (await enviarEmailsDoPedido(env, p.id, true)) enviados++
+    } catch (e) {
+      registrar('erro', 'entrega_reenviar', { contexto: `pedido ${p.id}`, erro: e })
+    }
+  }
+  return enviados
+}
+
+/**
+ * Rede de segurança do cron: pedido pendente cujo aviso nunca chegou. Começa
+ * por quem está há mais tempo sem conferir; pedido com mais de um dia (boleto)
+ * é conferido a cada 6 horas. O limite cabe nas 50 chamadas externas que cada
+ * rodada do Worker pode fazer, junto com os lembretes.
+ */
 export async function reconciliarPendentes(env: Env): Promise<number> {
   const agoraMs = Date.now()
   const r = await env.DB.prepare(
     `SELECT * FROM pedidos WHERE status = 'pendente' AND total_centavos > 0
        AND criado_em > ? AND criado_em < ? AND (verificado_em IS NULL OR verificado_em < ?)
-     ORDER BY criado_em DESC LIMIT 40`,
+       AND (criado_em > ? OR verificado_em IS NULL OR verificado_em < ?)
+     ORDER BY verificado_em LIMIT 15`,
   )
     .bind(
       new Date(agoraMs - 5 * 86_400_000).toISOString(),
       new Date(agoraMs - 5 * 60_000).toISOString(),
       new Date(agoraMs - 30 * 60_000).toISOString(),
+      new Date(agoraMs - 86_400_000).toISOString(),
+      new Date(agoraMs - 6 * 3_600_000).toISOString(),
     )
     .all<Pedido>()
   let pagos = 0
