@@ -19,7 +19,7 @@ import { resolverHost } from './lib/dominio'
 import { servirImagem } from './lib/arquivos'
 import { servirEstatico } from './estaticos'
 import { renovarTokensVencendo } from './lib/conta-mp'
-import { reconciliarPendentes } from './lib/pedidos'
+import { reconciliarPendentes, reenviarEntregas } from './lib/pedidos'
 import { lembrarPagamentos, pedirAvaliacoes } from './lib/lembretes'
 import { lembrarCarrinhos } from './lib/recuperacao'
 import { reconciliarAssinaturas } from './lib/assinaturas'
@@ -120,8 +120,8 @@ export default {
   },
 
   // Roda de hora em hora. A conferência de pedidos e os lembretes de carrinho
-  // e de pagamento rodam sempre; a faxina, os tokens, as assinaturas e os domínios, uma vez
-  // por dia (às 6h UTC).
+  // e de pagamento rodam sempre; a faxina, os tokens e as assinaturas, uma vez por dia
+  // (às 6h UTC), e os domínios às 7h UTC.
   async scheduled(evento: ScheduledController, env: Env, ctx: ExecutionContext): Promise<void> {
     usarApiDeTeste(env.MP_API_TESTE)
     usarStripeDeTeste(env.STRIPE_API_TESTE)
@@ -133,10 +133,12 @@ export default {
         const hora = new Date(evento.scheduledTime).getUTCHours()
         const r: Record<string, unknown> = { hora }
         r.pedidos_pagos_achados = await etapa('reconciliar_pendentes', () => reconciliarPendentes(env))
+        r.entregas_reenviadas = await etapa('reenviar_entregas', () => reenviarEntregas(env))
         r.lembretes_pagamento = await etapa('lembrar_pagamentos', () => lembrarPagamentos(env))
         r.lembretes_carrinho = await etapa('lembrar_carrinhos', () => lembrarCarrinhos(env))
-        // Pedido de avaliação às 13h UTC (10h em Brasília): e-mail de manhã, não de madrugada.
-        if (hora === 13) r.pedidos_de_avaliacao = await etapa('pedir_avaliacoes', () => pedirAvaliacoes(env))
+        // Pedido de avaliação das 13h às 16h UTC (10h às 13h em Brasília): e-mail de
+        // manhã, não de madrugada, em lotes pequenos.
+        if (hora >= 13 && hora <= 16) r.pedidos_de_avaliacao = await etapa('pedir_avaliacoes', () => pedirAvaliacoes(env))
         if (hora === 6) {
           const agora = new Date().toISOString()
           r.faxina = await etapa('faxina', async () => {
@@ -152,8 +154,12 @@ export default {
           })
           r.tokens_renovados = await etapa('renovar_tokens_mp', () => renovarTokensVencendo(env))
           r.assinaturas_conferidas = await etapa('reconciliar_assinaturas', () => reconciliarAssinaturas(env))
+        }
+        // Uma hora depois, para não dividir com a faxina o limite de chamadas da rodada.
+        if (hora === 7) {
           const dominios = await etapa('revisar_dominios', () => revisarDominios(env))
           r.dominios_ativados = dominios?.ativados ?? null
+          r.dominios_caidos = dominios?.caidos ?? null
           r.dominios_removidos = dominios?.removidos ?? null
         }
         // null = a etapa falhou (o erro já foi registrado em cron_falhou).

@@ -356,7 +356,7 @@ p { margin: 0; }
 
 /* ── carrinho ─────────────────────────────────────────────────────────── */
 .carrinho { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: clamp(var(--e-8), 5vw, var(--e-12)); align-items: start; margin-top: var(--e-6); }
-@media (max-width: 819px) { .carrinho { grid-template-columns: 1fr; } }
+@media (max-width: 819px) { .carrinho { grid-template-columns: minmax(0, 1fr); } }
 .carrinho__itens { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--borda); }
 .carrinho__itens li {
   display: grid; grid-template-columns: 4.5rem minmax(0, 1fr) auto auto; grid-template-areas: "capa info preco remover";
@@ -411,7 +411,7 @@ p { margin: 0; }
 .oferta__marcar input { width: 1.375rem; height: 1.375rem; margin: 0; flex: none; accent-color: var(--destaque); cursor: pointer; }
 .oferta--marcada .oferta__marcar { border-color: var(--destaque); background: color-mix(in srgb, var(--destaque) 10%, var(--superficie)); }
 
-.cupom { display: grid; gap: var(--e-2); margin-top: var(--e-5); padding-top: var(--e-4); border-top: 1px solid var(--borda); }
+.cupom { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--e-2); margin-top: var(--e-5); padding-top: var(--e-4); border-top: 1px solid var(--borda); }
 .cupom label { font-size: var(--t-3); font-weight: var(--peso-medio); }
 .cupom__linha { display: flex; gap: var(--e-2); }
 .cupom__linha input {
@@ -424,9 +424,9 @@ p { margin: 0; }
 .cupom__aplicado button { background: none; border: 0; padding: 0; cursor: pointer; color: var(--texto-2); text-decoration: underline; }
 @media (min-width: 820px) { .carrinho__finalizar { position: sticky; top: 7.5rem; } }
 
-.formulario { display: grid; gap: var(--e-4); padding: clamp(var(--e-5), 3vw, var(--e-6)); border: 1px solid var(--borda); border-radius: var(--r-4); background: var(--superficie); }
+.formulario { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--e-4); padding: clamp(var(--e-5), 3vw, var(--e-6)); border: 1px solid var(--borda); border-radius: var(--r-4); background: var(--superficie); }
 .formulario h2 { font-size: var(--t-5); }
-.formulario label { display: grid; gap: var(--e-2); font-size: var(--t-3); font-weight: var(--peso-medio); color: var(--texto); }
+.formulario label { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--e-2); font-size: var(--t-3); font-weight: var(--peso-medio); color: var(--texto); }
 .formulario input {
   width: 100%; height: var(--controle-grande); padding: 0 var(--e-4);
   border: 1px solid var(--borda-forte); border-radius: var(--r-2); background: var(--superficie);

@@ -60,7 +60,7 @@ app.use('*', async (c, next) => {
   // Fora do ar, a vitrine fecha — mas quem já pagou continua baixando.
   const s = situacao(loja)
   const caminho = new URL(c.req.url).pathname
-  const sempreAberto = caminho.startsWith('/pedido/') || caminho === '/meus-pedidos' || caminho === '/robots.txt'
+  const sempreAberto = caminho.startsWith('/pedido/') || caminho === '/meus-pedidos' || caminho.startsWith('/descadastrar/') || caminho === '/robots.txt'
   if (!s.noAr && !sempreAberto) return c.html(<ForaDoAr loja={loja} />, 503)
   await next()
 })
@@ -1182,6 +1182,9 @@ app.post('/finalizar', async (c) => {
   if (nome.length < 2) return refazer('Escreva seu nome.')
   if (!emailValido(email)) return refazer('Esse e-mail parece errado.')
   if (email !== email2) return refazer('Os dois e-mails não são iguais. É por ele que os arquivos chegam.')
+  // Cada pedido manda e-mail e abre cobrança: um robô não pode fazer isso sem parar.
+  if (await excedeuPorIp(c, 'finalizar', 30, 60)) return refazer('Muitos pedidos seguidos. Espere alguns minutos e tente de novo.')
+  await contarPorIp(c, 'finalizar')
 
   try {
     const { destino } = await criarPedido(c.env, c.get('loja'), produtos.map((p) => p.id), { nome, email }, origemVitrine(c), {
@@ -1421,6 +1424,7 @@ app.get('/pedido/:token/situacao', async (c) => {
 })
 
 app.get('/pedido/:token/baixar/:item', async (c) => {
+  if (c.req.method === 'HEAD') return c.body(null, 204) // antivírus e prévia de link não gastam download
   const loja = c.get('loja')
   const pedido = await pedidoPorToken(c.env, loja.id, c.req.param('token'))
   if (!pedido || pedido.status !== 'pago') return naoEncontrado(c)
@@ -1525,6 +1529,7 @@ app.post('/pedido/:token/avaliar/:item', async (c) => {
 
 // Arquivo a mais de um kit. O limite de downloads vale para cada arquivo.
 app.get('/pedido/:token/baixar/:item/:arquivo', async (c) => {
+  if (c.req.method === 'HEAD') return c.body(null, 204) // antivírus e prévia de link não gastam download
   const loja = c.get('loja')
   const pedido = await pedidoPorToken(c.env, loja.id, c.req.param('token'))
   if (!pedido || pedido.status !== 'pago') return naoEncontrado(c)

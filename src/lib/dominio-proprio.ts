@@ -28,10 +28,14 @@ export async function cadastrarDominio(env: Env, loja: Loja, dominio: string): P
     .first<{ id: string }>()
   if (outra) throw new ErroDominio('Esse domínio já está em uso por outra loja. Se ele é seu, fale com o suporte.')
 
-  if (loja.dominio_cf_id && loja.dominio !== dominio) await apagarHostname(env, loja.dominio_cf_id)
+  // Primeiro o novo, depois o antigo: se a Cloudflare recusar o novo, a loja
+  // continua no domínio que já funcionava.
   const h = await criarHostname(env, dominio)
   const ativo = hostnameAtivo(h)
   await salvar(env, loja.id, dominio, ativo ? 'ativo' : 'pendente', h.id)
+  if (loja.dominio_cf_id && loja.dominio_cf_id !== h.id) {
+    await apagarHostname(env, loja.dominio_cf_id).catch((e) => registrar('erro', 'dominio', { detalhe: `${loja.id}: apagar o antigo`, erro: e }))
+  }
   return { ativo }
 }
 
@@ -59,11 +63,15 @@ export async function removerDominio(env: Env, loja: Loja): Promise<void> {
 
 /**
  * Cron diário: confere os domínios pendentes (a lojista pode ter apontado e
- * não voltado ao painel) e tira o domínio de quem saiu do plano que dá direito.
+ * não voltado ao painel), tira o domínio de quem saiu do plano que dá direito e
+ * confere os ativos: domínio que deixou de apontar para cá volta a 'pendente',
+ * e a loja atende no subdomínio em vez de mandar todo mundo para um endereço
+ * morto. Só o certificado em renovação não derruba.
  */
-export async function revisarDominios(env: Env): Promise<{ ativados: number; removidos: number }> {
+export async function revisarDominios(env: Env): Promise<{ ativados: number; caidos: number; removidos: number }> {
   const r = await env.DB.prepare('SELECT * FROM lojas WHERE dominio IS NOT NULL').all<Loja>()
   let ativados = 0
+  let caidos = 0
   let removidos = 0
   for (const loja of r.results) {
     try {
@@ -72,10 +80,12 @@ export async function revisarDominios(env: Env): Promise<{ ativados: number; rem
         removidos++
       } else if (loja.dominio_status !== 'ativo') {
         if ((await conferirDominio(env, loja)).ativo) ativados++
+      } else if (loja.dominio_cf_id && (await consultarHostname(env, loja.dominio_cf_id))?.status !== 'active') {
+        if (!(await conferirDominio(env, loja)).ativo) caidos++
       }
     } catch (e) {
       registrar('erro', 'dominio', { detalhe: loja.id, erro: e })
     }
   }
-  return { ativados, removidos }
+  return { ativados, caidos, removidos }
 }

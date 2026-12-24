@@ -265,7 +265,13 @@ export function rotasInicio(app: AppPainel) {
       )
         .bind(loja.id, antes)
         .all<{ dia: string; n: number; soma: number }>(),
-      env.DB.prepare(`SELECT date(criado_em, '-3 hours') AS dia, COUNT(*) AS n FROM pedidos WHERE loja_id = ? AND criado_em >= ? GROUP BY dia`).bind(loja.id, antes).all<{ dia: string; n: number }>(),
+      // Quantos pedidos viraram pagamento: a mesma conta de Relatórios (sem material grátis).
+      env.DB.prepare(
+        `SELECT date(criado_em, '-3 hours') AS dia, COUNT(*) AS n, COALESCE(SUM(status = 'pago'), 0) AS viraram
+           FROM pedidos WHERE loja_id = ? AND criado_em >= ? AND total_centavos > 0 GROUP BY dia`,
+      )
+        .bind(loja.id, antes)
+        .all<{ dia: string; n: number; viraram: number }>(),
       env.DB.prepare(
         `SELECT COUNT(DISTINCT CASE WHEN pago_em >= ? THEN cliente_email END) AS atual,
                 COUNT(DISTINCT CASE WHEN pago_em < ? THEN cliente_email END) AS anterior
@@ -294,7 +300,7 @@ export function rotasInicio(app: AppPainel) {
 
     // Um ponto por dia, com zero onde não houve venda. `deslocar` = períodos para trás.
     const pagosMapa = new Map(pagosDia.results.map((d) => [d.dia, d]))
-    const criadosMapa = new Map(criadosDia.results.map((d) => [d.dia, d.n]))
+    const criadosMapa = new Map(criadosDia.results.map((d) => [d.dia, d]))
     const serie = (deslocar: number) =>
       Array.from({ length: periodo }, (_, i) => {
         const dia = diaBR(hoje0 - (periodo - 1 - i + deslocar * periodo) * DIA + DIA / 2)
@@ -303,22 +309,24 @@ export function rotasInicio(app: AppPainel) {
           dia,
           n: d?.n ?? 0,
           soma: d?.soma ?? 0,
-          criados: criadosMapa.get(dia) ?? 0,
+          criados: criadosMapa.get(dia)?.n ?? 0,
+          viraram: criadosMapa.get(dia)?.viraram ?? 0,
         }
       })
     const dias = serie(0)
     const diasAntes = serie(1)
-    const somar = (xs: { soma: number; n: number; criados: number }[]) => ({
+    const somar = (xs: { soma: number; n: number; criados: number; viraram: number }[]) => ({
       soma: xs.reduce((a, d) => a + d.soma, 0),
       n: xs.reduce((a, d) => a + d.n, 0),
       criados: xs.reduce((a, d) => a + d.criados, 0),
+      viraram: xs.reduce((a, d) => a + d.viraram, 0),
     })
     const atual = somar(dias)
     const antesT = somar(diasAntes)
     const total = atual.soma
     const pagos = atual.n
     const medio = (t: { soma: number; n: number }) => (t.n ? Math.round(t.soma / t.n) : 0)
-    const taxa = (t: { n: number; criados: number }) => (t.criados ? Math.round((t.n / t.criados) * 100) : 0)
+    const taxa = (t: { viraram: number; criados: number }) => (t.criados ? Math.round((t.viraram / t.criados) * 100) : 0)
     const teto = tetoDoEixo(Math.max(...dias.map((d) => d.soma), ...diasAntes.map((d) => d.soma)))
     const hojeDia = diaBR(agoraMs)
 
@@ -487,7 +495,7 @@ export function rotasInicio(app: AppPainel) {
                 atual={taxa(atual)}
                 anterior={taxa(antesT)}
                 antes={`${taxa(antesT)}% antes`}
-                serie={dias.map((d) => (d.criados ? d.n / d.criados : 0))}
+                serie={dias.map((d) => (d.criados ? d.viraram / d.criados : 0))}
               />
               <Metrica
                 rotulo="Clientes"

@@ -106,7 +106,12 @@ export async function assinar(env: Env, texto: string): Promise<string> {
 export async function abrirAssinado(env: Env, assinado: string): Promise<string | null> {
   const [corpo, sig] = assinado.split('.')
   if (!corpo || !sig) return null
-  const texto = dec.decode(deBase64Url(corpo))
-  const ok = await crypto.subtle.verify('HMAC', await chaveHmac(env), deBase64Url(sig), enc.encode(texto))
-  return ok ? texto : null
+  try {
+    const texto = dec.decode(deBase64Url(corpo))
+    const ok = await crypto.subtle.verify('HMAC', await chaveHmac(env), deBase64Url(sig), enc.encode(texto))
+    return ok ? texto : null
+  } catch {
+    // Endereço cortado ou mexido: base64 inválido vale como assinatura errada.
+    return null
+  }
 }

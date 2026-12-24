@@ -45,6 +45,18 @@ export function janelaDosLembretes(agoraMs: number): { de: string; ate: string }
   return { de: new Date(agoraMs - 72 * HORA).toISOString(), ate: new Date(agoraMs - HORA).toISOString() }
 }
 
+/**
+ * A régua de lembreteDaVez em SQL, para o limite da busca não ser gasto com
+ * quem já não pode receber nada. Leva os valores de cortesDosLembretes.
+ */
+export function podeReceberLembrete(desde: string, primeiro: string): string {
+  return `((${primeiro} IS NULL AND ${desde} > ?) OR (${desde} <= ? AND ${primeiro} <= ?))`
+}
+export function cortesDosLembretes(agoraMs: number): [string, string, string] {
+  const umDia = new Date(agoraMs - 24 * HORA).toISOString()
+  return [umDia, umDia, new Date(agoraMs - 12 * HORA).toISOString()]
+}
+
 // ── descadastro ────────────────────────────────────────────────────────────
 
 export async function descadastrado(env: Env, lojaId: string, email: string): Promise<boolean> {
@@ -130,6 +142,11 @@ export function fecharCarrinhos(env: Env, lojaId: string, email: string, pedidoI
   )
 }
 
+/** O pedido não chegou a abrir o pagamento: o carrinho volta para a fila. */
+export function reabrirCarrinhos(env: Env, pedidoId: string): D1PreparedStatement {
+  return env.DB.prepare('UPDATE carrinhos_abandonados SET pedido_id = NULL WHERE pedido_id = ?').bind(pedidoId)
+}
+
 export async function carrinhoPorToken(env: Env, lojaId: string, token: string): Promise<CarrinhoAbandonado | null> {
   if (!token || token.length > 60) return null
   return env.DB.prepare('SELECT * FROM carrinhos_abandonados WHERE loja_id = ? AND token = ?').bind(lojaId, token).first<CarrinhoAbandonado>()
@@ -145,11 +162,11 @@ export async function lembrarCarrinhos(env: Env): Promise<number> {
   const r = await env.DB.prepare(
     `SELECT ca.* FROM carrinhos_abandonados ca JOIN lojas l ON l.id = ca.loja_id
       WHERE ca.pedido_id IS NULL AND ca.lembrete2_em IS NULL AND ca.atualizado_em > ? AND ca.atualizado_em < ?
-        AND l.lembrete_pagamento = 1
+        AND l.lembrete_pagamento = 1 AND ${podeReceberLembrete('ca.atualizado_em', 'ca.lembrete1_em')}
         AND NOT EXISTS (SELECT 1 FROM descadastros d WHERE d.loja_id = ca.loja_id AND d.email = ca.cliente_email)
-      ORDER BY ca.atualizado_em LIMIT 100`,
+      ORDER BY ca.atualizado_em LIMIT 8`,
   )
-    .bind(j.de, j.ate)
+    .bind(j.de, j.ate, ...cortesDosLembretes(agoraMs))
     .all<CarrinhoAbandonado>()
   let enviados = 0
   for (const ca of r.results) {
@@ -157,8 +174,8 @@ export async function lembrarCarrinhos(env: Env): Promise<number> {
       const vez = lembreteDaVez(Date.parse(ca.atualizado_em), agoraMs, ca.lembrete1_em ? Date.parse(ca.lembrete1_em) : null, !!ca.lembrete2_em)
       if (!vez) continue
       // Fez pedido por outro caminho (outro aparelho, outra aba): não lembra.
-      const pedido = await env.DB.prepare('SELECT id FROM pedidos WHERE loja_id = ? AND cliente_email = ? AND criado_em >= ? ORDER BY criado_em LIMIT 1')
-        .bind(ca.loja_id, ca.cliente_email, ca.criado_em)
+      const pedido = await env.DB.prepare('SELECT id FROM pedidos WHERE loja_id = ? AND cliente_email = ? AND criado_em >= ? AND status != ? ORDER BY criado_em LIMIT 1')
+        .bind(ca.loja_id, ca.cliente_email, ca.criado_em, 'cancelado')
         .first<{ id: string }>()
       if (pedido) {
         await env.DB.prepare('UPDATE carrinhos_abandonados SET pedido_id = ? WHERE id = ? AND pedido_id IS NULL').bind(pedido.id, ca.id).run()

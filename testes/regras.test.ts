@@ -162,6 +162,9 @@ describe('senha, cifra e assinatura', () => {
     const outro = Buffer.from('loja-2|123').toString('base64url')
     assert.equal(await abrirAssinado(env, `${outro}.${sig}`), null)
     assert.equal(await abrirAssinado(env, `${corpo}.x${sig}`), null)
+    // Pedaço que nem base64 é: recusa, sem estourar erro.
+    assert.equal(await abrirAssinado(env, `${corpo}.%%%`), null)
+    assert.equal(await abrirAssinado(env, 'a.b'), null)
   })
 })
 

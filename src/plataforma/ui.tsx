@@ -160,8 +160,8 @@ export function AreaTexto(p: { rotulo: string; nome: string; valor?: string | nu
   )
 }
 
-export function Selecao(p: { rotulo: string; nome: string; valor?: string | null; opcoes: { valor: string; texto: string }[]; ajuda?: Child }) {
-  const id = `c-${p.nome}`
+export function Selecao(p: { id?: string; rotulo: string; nome: string; valor?: string | null; opcoes: { valor: string; texto: string }[]; ajuda?: Child }) {
+  const id = p.id ?? `c-${p.nome}`
   return (
     <div class="campo">
       <label for={id}>{p.rotulo}</label>
@@ -183,6 +183,8 @@ export function Selecao(p: { rotulo: string; nome: string; valor?: string | null
 
 /** Campo de arquivo. O botão do navegador ganha a cara dos botões do painel. */
 export function CampoArquivo(p: {
+  /** Só quando a mesma tela tem dois campos com o mesmo nome. */
+  id?: string
   rotulo: string
   nome: string
   aceita: string
@@ -194,7 +196,7 @@ export function CampoArquivo(p: {
   /** Tamanho máximo, conferido no navegador antes do envio (src/lib/limites.ts). */
   limite?: { max: number; podeSubir: boolean }
 }) {
-  const id = `c-${p.nome}`
+  const id = p.id ?? `c-${p.nome}`
   return (
     <div class={`campo campo-arquivo${p.erro ? ' campo--erro' : ''}`}>
       <label for={id}>{p.rotulo}</label>
